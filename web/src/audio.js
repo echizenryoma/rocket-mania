@@ -36,7 +36,10 @@
     return (RM.CONFIG.SOUND_MAP && RM.CONFIG.SOUND_MAP[id]) || id;
   }
 
+  A.disabled = false;
+
   A.init = function (settings) {
+    if (A.disabled) { A.muted = true; return; }
     if (settings) {
       A.musicVolume = settings.music != null ? settings.music : A.musicVolume;
       A.sfxVolume = settings.sfx != null ? settings.sfx : A.sfxVolume;
@@ -51,6 +54,7 @@
   };
 
   A.unlock = function () {
+    if (A.disabled) return;
     try {
       if (!A.ctx) {
         const Ctor = window.AudioContext || window.webkitAudioContext;
@@ -204,6 +208,7 @@
   }
 
   A.play = function (id, opts) {
+    if (A.disabled) return;
     const o = opts || {};
     const vol = (o.volume != null ? o.volume : 1) * A.sfxVolume;
     if (A.muted || vol <= 0) return;
@@ -267,6 +272,7 @@
   }
 
   A.playMusic = function (key) {
+    if (A.disabled) return;
     if (A.musicKey === key && (A.musicSource || A.musicEl)) return;
     const gen = ++A.musicGen;
     stopCurrentMusic();

@@ -250,7 +250,13 @@
     log("progression launches", progLaunches > 0, progLaunches);
     log("progression cinematic", app.state === "levelclear" || app.state === "levelup", app.state);
     if (app.state === "levelclear") {
-      for (let k = 0; k < 50; k++) app.updateCinematic(0.1);
+      for (let k = 0; k < 30; k++) app.updateCinematic(0.1);
+    }
+    log("cinematic clears before stats",
+      app.state === "levelclear" && pg.board.countTiles() === 0,
+      app.state + " tiles=" + pg.board.countTiles());
+    if (app.state === "levelclear") {
+      for (let k = 0; k < 20; k++) app.updateCinematic(0.1);
     }
     log("cinematic clears all pipes", pg.board.countTiles() === 0, pg.board.countTiles());
     log("progression levelup", app.state === "levelup", app.state + " score=" + pg.score);

@@ -62,7 +62,7 @@ The left-to-right flame front that travels along a burn path from the match sour
 _Avoid_: ignition wave
 
 **Level-Clear Finale**:
-The full-screen dragon fire-breath sequence shown after the rocket quota is met and before the results panel.
+The side-profile dragon fire-breath sequence that sweeps the board row by row and deletes every fuse tile after the rocket quota is met, before the results panel.
 _Avoid_: win animation
 
 **Dead Branch**:

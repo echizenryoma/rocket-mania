@@ -222,7 +222,9 @@ The 1:1 sound-key table lives in `web/src/config.js` (`SOUND_MAP`).
     to run `carveSolution()` on every settle, which silently rotated already-fallen tiles; re-carving is
     now limited to a full-board refill.
 12. **Level-clear finale** — the level-up panel is preceded by a dragon head that leaps from the sidebar
-    hole, turns to profile (`headrotate2`) and breathes a full-screen fire cone for roughly 2 s.
+    hole, turns to profile (`headrotate2`) and breathes a full-screen fire cone. The flame sweeps
+    top-to-bottom, consumes one board row at a time and by the end deletes every fuse tile before the
+    stats panel opens.
 13. **Sidebar coin chest** — the banked-coin display is the five-plate golden crate `chest0..4`, not a
     glass jar; the plate index tracks `coinBox` in steps of five coins.
 14. **Bonus match torch** — `torch.png` is a 3×3 sheet: rows are yellow/orange/blue and columns are

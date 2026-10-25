@@ -42,7 +42,7 @@ A native HTML5 Canvas reimplementation of **Rocket Mania! Deluxe** (Nuclide Game
 - **金币箱**: 侧栏左下的黄金宝箱按 `coinBox` 显示 `chest0..4` 五档堆满程度（0 / 1–5 / 6–10 / 11–15 / 16+），箱面显示数量、下方显示本地化标签。
 - **燃烧动画**: 火焰按“火柴源 → 左到右”的 BFS 距离逐格点燃，形成从左侧推进的燃烧波；金币/宝石在火焰接触的瞬间直接结算（音效 + 浮动分数 + 计入金币箱），不需要落地或手动点击。多火箭发射的奖励金币同样立即入账，只播放向上淡出的视觉金币。
 - **重力与旋转**: 消格后上方引线原样下落，`type`/`rot` 不会被重置；只有当整盘被清空、全部补入新块时才重新雕刻可解路线。
-- **通关动画**: 达到火箭目标后，龙从侧边栏洞口跳出，转为侧脸并喷洒覆盖全屏的火焰，随后进入结算面板。
+- **通关动画**: 达到火箭目标后，龙从侧边栏洞口跳出，转为侧脸并喷洒覆盖全屏的火焰，火焰会从上到下逐行烧毁棋盘上的所有管道，棋盘清空后再进入结算面板。
 - **物理/棋盘**: 燃烧分支清除、逐列重力（下落的引线保持原有形状与旋转）、顶部补块、连锁自动点火；每关开局生成保证可解，整盘补块时重新保证可解，且不会开局自动点火。
 - **三种模式**:
   - **Classic** — 9 盏灯笼计时，130/112/95 s（简单/普通/困难），发射目标随关卡增长。
@@ -157,7 +157,7 @@ Ranks: Novice → Junior Apprentice → Apprentice → Assistant to the Master �
 
 `web/selftest.html` additionally verifies: 86/86 images loaded, 6 complete dictionaries, pointer menu click, pointer tile rotation, carved-solution validity across 12 generated boards, a full 12-rocket Classic level-up, next-level reset, game-over high score, export/reset/import round-trip, Strategy match consumption, Arcade falling and column drag, the six-frame sidebar dragon loop, settings modal, mobile 390 × 844 layout, and the portal badge. Audio probes confirm 46/46 sound IDs and 4/4 music tracks resolve, with zero audio 404s in the HTTP server log; static checks also cover 86/86 runtime images, all six dictionaries, and every fuse-sprite frame against its rotated connection mask (`check_pipe_alignment.py`).
 
-通关龙喷火定格预览：
+通关龙喷火逐行清场定格预览：
 
 ![Level-clear dragon fire](analysis/snapshots/screen_dragonfire.png)
 

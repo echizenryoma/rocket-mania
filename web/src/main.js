@@ -53,13 +53,16 @@
       const lang = qlang || settings.lang || RM.I18N.detect();
       RM.I18N.setLang(lang);
       try { document.documentElement.lang = RM.I18N.lang; } catch (e) {}
+      this.verifyStage = U.query("atb_verify_stage");
+      this.isVerify = !!this.verifyStage;
+      // Headless verification runs with a temp profile and stderr logging;
+      // keeping audio completely off there makes Chrome exit cleanly and keeps
+      // the snapshots deterministic.
+      if (this.isVerify) RM.Audio.disabled = true;
       RM.Audio.init(settings);
       RM.Audio.setMusicVolume(settings.music);
       RM.Audio.setSfxVolume(settings.sfx);
       RM.Audio.setMuted(settings.muted);
-
-      this.verifyStage = U.query("atb_verify_stage");
-      this.isVerify = !!this.verifyStage;
 
       this.bindInput();
       this.ctx.scale(this.dpr, this.dpr);

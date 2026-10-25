@@ -285,6 +285,7 @@
         if (app.showPause && app.state === "playing") { this.drawPauseOverlay(); }
       } catch (e) {
         // Never let a render error kill the loop; show a legible fallback.
+        try { console.error("RM render error", ((e && e.stack) || String(e)).replace(/\n/g, " | ")); } catch (e3) {}
         try {
           ctx.fillStyle = "#143027"; ctx.fillRect(0, 0, 640, 480);
           U.text(ctx, "Rocket Mania", 320, 240, { font: "bold 42px " + this.font("title"), align: "center", fill: GOLD, stroke: "#3a1a0a", strokeWidth: 6 });
@@ -660,6 +661,7 @@
       // plates during the cinematic.
       this.stoneButton(ctx, 2, 208, 124, 32, this.t("options"), false, { fontSize: 13 });
       this.stoneButton(ctx, 2, 249, 124, 32, this.t("pause"), false, { fontSize: 13 });
+      this.stoneButton(ctx, 2, 168, 124, 34, this.t("levelClear"), false, { fontSize: 11 });
       this.stoneButton(ctx, 2, 442, 124, 27, this.t("mainMenu"), false, { fontSize: 11 });
       const emptyHole = assets.get("outofhole01");
       if (U.isImgValid(emptyHole)) U.drawImageSafe(ctx, emptyHole, 13, 329, 104, 102);
@@ -672,7 +674,7 @@
       const rowSweep = c.rowSweep || 0.19;
       const rowIdx = Math.floor((t - sweepStart) / rowSweep);
       if (g.board && rowIdx >= 0 && rowIdx < g.board.rows) {
-        const bx = C.GRID.x, bw = g.cols * g.board.tile;
+        const bx = C.GRID.x, bw = g.board.cols * g.board.tile;
         const by = C.GRID.y + rowIdx * g.board.tile;
         const th = g.board.tile;
         ctx.save();
@@ -714,13 +716,6 @@
         ctx.globalAlpha = 0.28 + 0.12 * Math.sin(t * 8);
         U.drawImageSafe(ctx, glow, hx - 60, hy - 50, 300, 300);
         ctx.restore();
-      }
-      const body = assets.get("body");
-      if (U.isImgValid(body)) {
-        // Crop the coiled body to its left portion so its small baked head does
-        // not compete with the large profile head used for the fire breath.
-        U.drawFrameSafe(ctx, body, 0, 0, 120, 294,
-          hx - 92, hy + 66 * scale, 120 * scale, 294 * scale);
       }
       if (U.isImgValid(head)) {
         U.drawImageSafe(ctx, head, hx, hy, 180 * scale, 175 * scale);
