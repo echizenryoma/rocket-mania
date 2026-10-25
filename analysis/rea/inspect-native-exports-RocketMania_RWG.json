@@ -1,0 +1,65 @@
+{
+  "evidence_id": "ev_0444deef414d406face55dd1225d29c1ade4eb72108e50004a0c052ae557f00f",
+  "subject": {
+    "name": "RocketMania.RWG",
+    "digest": {
+      "sha256": "800d3439950645efa4516ce2940217ef2bd371cdf7cf150f64b157a3790cf6ae"
+    },
+    "local_path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.RWG",
+    "format": "pe",
+    "architecture": null
+  },
+  "provider": {
+    "id": "rea-native-exports",
+    "name": "REA PE/ELF export table reader",
+    "version": "1"
+  },
+  "analysis_profile": null,
+  "predicate_type": "rea.analysis",
+  "operation": "inspect_native_exports",
+  "parameters": {
+    "path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.RWG",
+    "max_file_bytes": 268435456
+  },
+  "raw_result": null,
+  "normalized_result": {
+    "artifact": {
+      "path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.RWG",
+      "sha256": "800d3439950645efa4516ce2940217ef2bd371cdf7cf150f64b157a3790cf6ae",
+      "bytes": 1019904
+    },
+    "format": "pe",
+    "architecture": "386",
+    "bits": 32,
+    "export_directory": null,
+    "exports": [],
+    "coverage": {
+      "status": "complete",
+      "reason": null,
+      "examined_entries": 0,
+      "exports": 0
+    },
+    "issues": [],
+    "limitations": [
+      "The image declares no export directory, so it exports nothing by name or ordinal.",
+      "Rows reproduce the PE export directory; they do not establish that an export is reachable, safe to call or loaded at runtime.",
+      "Forwarded exports resolve in another DLL, which is not opened; ordinal-only exports have no name in this image."
+    ]
+  },
+  "confidence": "observed",
+  "authority": "shipped-artifact",
+  "environment": null,
+  "limitations": [
+    "The image declares no export directory, so it exports nothing by name or ordinal.",
+    "Rows reproduce the PE export directory; they do not establish that an export is reachable, safe to call or loaded at runtime.",
+    "Forwarded exports resolve in another DLL, which is not opened; ordinal-only exports have no name in this image."
+  ],
+  "relationship_coverage": null,
+  "locations": [
+    {
+      "kind": "artifact-path",
+      "path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.RWG"
+    }
+  ],
+  "evidence_links": []
+}

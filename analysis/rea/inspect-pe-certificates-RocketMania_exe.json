@@ -1,0 +1,61 @@
+{
+  "evidence_id": "ev_9c3346253a098746896bb672566259257b330fd0d9e98d18a0a5261d94b83a52",
+  "subject": {
+    "name": "RocketMania.exe",
+    "digest": {
+      "sha256": "cafa00d151b877dbe3a666bedb82c737fab2ce14176b79c5ed730f547edee3a1"
+    },
+    "local_path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.exe",
+    "format": "pe",
+    "architecture": "x86"
+  },
+  "provider": {
+    "id": "rea-pe-certificates",
+    "name": "REA PE certificate parser",
+    "version": "1"
+  },
+  "analysis_profile": null,
+  "predicate_type": "rea.analysis",
+  "operation": "inspect_pe_certificates",
+  "parameters": {
+    "path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.exe",
+    "max_file_bytes": 67108864,
+    "max_entries": 8
+  },
+  "raw_result": null,
+  "normalized_result": {
+    "artifact": {
+      "path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.exe",
+      "sha256": "cafa00d151b877dbe3a666bedb82c737fab2ce14176b79c5ed730f547edee3a1",
+      "bytes": 253952
+    },
+    "format": "pe32",
+    "machine": 332,
+    "table": null,
+    "entries": [],
+    "coverage": {
+      "status": "complete",
+      "examined_entries": 0,
+      "certificates": 0
+    },
+    "limitations": [
+      "IMAGE_DIRECTORY_ENTRY_SECURITY is absent. That is not proof the image is unsigned in every catalog or overlay sense.",
+      "This workflow does not verify signatures, certificate chains, timestamps, or Authenticode digest coverage of image bytes."
+    ]
+  },
+  "confidence": "observed",
+  "authority": "shipped-artifact",
+  "environment": null,
+  "limitations": [
+    "IMAGE_DIRECTORY_ENTRY_SECURITY is absent. That is not proof the image is unsigned in every catalog or overlay sense.",
+    "This workflow does not verify signatures, certificate chains, timestamps, or Authenticode digest coverage of image bytes."
+  ],
+  "relationship_coverage": null,
+  "locations": [
+    {
+      "kind": "artifact-path",
+      "path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.exe"
+    }
+  ],
+  "evidence_links": []
+}

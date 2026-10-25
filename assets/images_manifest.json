@@ -1,0 +1,632 @@
+[
+  {
+    "name": "bigpinkstar.png",
+    "w": 32,
+    "h": 32
+  },
+  {
+    "name": "body.png",
+    "w": 180,
+    "h": 294
+  },
+  {
+    "name": "bomb.png",
+    "w": 42,
+    "h": 42
+  },
+  {
+    "name": "checkboxes.png",
+    "w": 48,
+    "h": 24
+  },
+  {
+    "name": "chest0.png",
+    "w": 57,
+    "h": 74
+  },
+  {
+    "name": "chest1.png",
+    "w": 57,
+    "h": 74
+  },
+  {
+    "name": "chest2.png",
+    "w": 57,
+    "h": 74
+  },
+  {
+    "name": "chest3.png",
+    "w": 57,
+    "h": 74
+  },
+  {
+    "name": "chest4.png",
+    "w": 57,
+    "h": 74
+  },
+  {
+    "name": "city.png",
+    "w": 524,
+    "h": 65
+  },
+  {
+    "name": "clock.png",
+    "w": 42,
+    "h": 42
+  },
+  {
+    "name": "coinbronze.png",
+    "w": 42,
+    "h": 42
+  },
+  {
+    "name": "coinglow.png",
+    "w": 45,
+    "h": 45
+  },
+  {
+    "name": "coingold.png",
+    "w": 42,
+    "h": 42
+  },
+  {
+    "name": "coinplatinum.png",
+    "w": 42,
+    "h": 42
+  },
+  {
+    "name": "coinsilver.png",
+    "w": 42,
+    "h": 42
+  },
+  {
+    "name": "column.png",
+    "w": 128,
+    "h": 480
+  },
+  {
+    "name": "cursor_dragging.png",
+    "w": 37,
+    "h": 37
+  },
+  {
+    "name": "cursor_hand.png",
+    "w": 58,
+    "h": 58
+  },
+  {
+    "name": "cursor_pointer.png",
+    "w": 54,
+    "h": 54
+  },
+  {
+    "name": "cursor_text.png",
+    "w": 9,
+    "h": 21
+  },
+  {
+    "name": "darkbutton.png",
+    "w": 124,
+    "h": 35
+  },
+  {
+    "name": "daysky.png",
+    "w": 578,
+    "h": 383
+  },
+  {
+    "name": "dialog.png",
+    "w": 184,
+    "h": 184
+  },
+  {
+    "name": "dialogbutton.png",
+    "w": 102,
+    "h": 38
+  },
+  {
+    "name": "dust.png",
+    "w": 126,
+    "h": 84
+  },
+  {
+    "name": "dust_glow.png",
+    "w": 126,
+    "h": 84
+  },
+  {
+    "name": "editbox.png",
+    "w": 96,
+    "h": 32
+  },
+  {
+    "name": "explosion-strip.png",
+    "w": 1152,
+    "h": 128
+  },
+  {
+    "name": "explosion-strip_glow.png",
+    "w": 1152,
+    "h": 128
+  },
+  {
+    "name": "explosion.png",
+    "w": 675,
+    "h": 91
+  },
+  {
+    "name": "fireworksnova1.png",
+    "w": 1280,
+    "h": 128
+  },
+  {
+    "name": "fireworksnova1_glow.png",
+    "w": 1280,
+    "h": 128
+  },
+  {
+    "name": "fireworksrotate1.png",
+    "w": 1280,
+    "h": 128
+  },
+  {
+    "name": "fireworksrotate1_glow.png",
+    "w": 1280,
+    "h": 128
+  },
+  {
+    "name": "gem01.png",
+    "w": 42,
+    "h": 42
+  },
+  {
+    "name": "gem02.png",
+    "w": 42,
+    "h": 42
+  },
+  {
+    "name": "gem03.png",
+    "w": 42,
+    "h": 42
+  },
+  {
+    "name": "gem04.png",
+    "w": 42,
+    "h": 42
+  },
+  {
+    "name": "gem05.png",
+    "w": 42,
+    "h": 42
+  },
+  {
+    "name": "greenbox.png",
+    "w": 42,
+    "h": 42
+  },
+  {
+    "name": "ground.png",
+    "w": 524,
+    "h": 98
+  },
+  {
+    "name": "halloffame03.png",
+    "w": 640,
+    "h": 480
+  },
+  {
+    "name": "headrotate1.png",
+    "w": 180,
+    "h": 175
+  },
+  {
+    "name": "headrotate2.png",
+    "w": 180,
+    "h": 175
+  },
+  {
+    "name": "help0.png",
+    "w": 130,
+    "h": 236
+  },
+  {
+    "name": "help1.png",
+    "w": 130,
+    "h": 236
+  },
+  {
+    "name": "help2.png",
+    "w": 130,
+    "h": 236
+  },
+  {
+    "name": "help3.png",
+    "w": 130,
+    "h": 236
+  },
+  {
+    "name": "help4.png",
+    "w": 130,
+    "h": 236
+  },
+  {
+    "name": "help5.png",
+    "w": 130,
+    "h": 236
+  },
+  {
+    "name": "help6.png",
+    "w": 130,
+    "h": 236
+  },
+  {
+    "name": "help7.png",
+    "w": 130,
+    "h": 236
+  },
+  {
+    "name": "help8.png",
+    "w": 130,
+    "h": 236
+  },
+  {
+    "name": "highlight.png",
+    "w": 42,
+    "h": 42
+  },
+  {
+    "name": "highlightdanger.png",
+    "w": 42,
+    "h": 42
+  },
+  {
+    "name": "highlightwarning.png",
+    "w": 42,
+    "h": 42
+  },
+  {
+    "name": "hintbubble.png",
+    "w": 176,
+    "h": 180
+  },
+  {
+    "name": "hintonpiece.png",
+    "w": 42,
+    "h": 42
+  },
+  {
+    "name": "jar.png",
+    "w": 91,
+    "h": 107
+  },
+  {
+    "name": "lanterndim.png",
+    "w": 22,
+    "h": 30
+  },
+  {
+    "name": "lanternfrozen.png",
+    "w": 22,
+    "h": 30
+  },
+  {
+    "name": "lanternoff.png",
+    "w": 22,
+    "h": 30
+  },
+  {
+    "name": "lanternon.png",
+    "w": 22,
+    "h": 30
+  },
+  {
+    "name": "leaf.png",
+    "w": 40,
+    "h": 8
+  },
+  {
+    "name": "loadinggraphic.png",
+    "w": 640,
+    "h": 480
+  },
+  {
+    "name": "match-glow.png",
+    "w": 36,
+    "h": 44
+  },
+  {
+    "name": "match-glow_glow.png",
+    "w": 36,
+    "h": 44
+  },
+  {
+    "name": "matchesleft.png",
+    "w": 128,
+    "h": 44
+  },
+  {
+    "name": "matchflame.png",
+    "w": 500,
+    "h": 60
+  },
+  {
+    "name": "multi.png",
+    "w": 90,
+    "h": 90
+  },
+  {
+    "name": "nightsky.png",
+    "w": 578,
+    "h": 383
+  },
+  {
+    "name": "optionpress.png",
+    "w": 107,
+    "h": 35
+  },
+  {
+    "name": "optionroll.png",
+    "w": 107,
+    "h": 35
+  },
+  {
+    "name": "outofhole01.png",
+    "w": 104,
+    "h": 102
+  },
+  {
+    "name": "outofhole02.png",
+    "w": 104,
+    "h": 102
+  },
+  {
+    "name": "outofhole03.png",
+    "w": 104,
+    "h": 102
+  },
+  {
+    "name": "outofhole04.png",
+    "w": 104,
+    "h": 102
+  },
+  {
+    "name": "outofhole05.png",
+    "w": 104,
+    "h": 102
+  },
+  {
+    "name": "outofhole06.png",
+    "w": 104,
+    "h": 102
+  },
+  {
+    "name": "pausepress.png",
+    "w": 107,
+    "h": 35
+  },
+  {
+    "name": "pauseroll.png",
+    "w": 107,
+    "h": 35
+  },
+  {
+    "name": "pipes.png",
+    "w": 168,
+    "h": 378
+  },
+  {
+    "name": "pipes_blue.png",
+    "w": 168,
+    "h": 378
+  },
+  {
+    "name": "pipes_gold.png",
+    "w": 168,
+    "h": 378
+  },
+  {
+    "name": "pipes_green.png",
+    "w": 168,
+    "h": 378
+  },
+  {
+    "name": "pipes_orange.png",
+    "w": 168,
+    "h": 378
+  },
+  {
+    "name": "pipes_red.png",
+    "w": 168,
+    "h": 378
+  },
+  {
+    "name": "pipes_shadow.png",
+    "w": 168,
+    "h": 378
+  },
+  {
+    "name": "pipes_white.png",
+    "w": 168,
+    "h": 378
+  },
+  {
+    "name": "poleleft.png",
+    "w": 63,
+    "h": 441
+  },
+  {
+    "name": "poleright.png",
+    "w": 63,
+    "h": 441
+  },
+  {
+    "name": "popupbubble.png",
+    "w": 176,
+    "h": 264
+  },
+  {
+    "name": "quitpress.png",
+    "w": 107,
+    "h": 35
+  },
+  {
+    "name": "quitroll.png",
+    "w": 107,
+    "h": 35
+  },
+  {
+    "name": "RankBackground.png",
+    "w": 640,
+    "h": 480
+  },
+  {
+    "name": "rankstrip.png",
+    "w": 200,
+    "h": 6000
+  },
+  {
+    "name": "register.png",
+    "w": 360,
+    "h": 360
+  },
+  {
+    "name": "rocket-glow.png",
+    "w": 36,
+    "h": 44
+  },
+  {
+    "name": "rocket-glow_glow.png",
+    "w": 36,
+    "h": 44
+  },
+  {
+    "name": "rocket01.png",
+    "w": 100,
+    "h": 100
+  },
+  {
+    "name": "rocket02.png",
+    "w": 100,
+    "h": 100
+  },
+  {
+    "name": "rocket03.png",
+    "w": 100,
+    "h": 100
+  },
+  {
+    "name": "rocket04.png",
+    "w": 100,
+    "h": 100
+  },
+  {
+    "name": "rocket05.png",
+    "w": 100,
+    "h": 100
+  },
+  {
+    "name": "rocket06.png",
+    "w": 100,
+    "h": 100
+  },
+  {
+    "name": "rocket07.png",
+    "w": 100,
+    "h": 100
+  },
+  {
+    "name": "rocket08.png",
+    "w": 100,
+    "h": 100
+  },
+  {
+    "name": "rocket09.png",
+    "w": 100,
+    "h": 100
+  },
+  {
+    "name": "rocket10.png",
+    "w": 100,
+    "h": 100
+  },
+  {
+    "name": "rocketx.png",
+    "w": 100,
+    "h": 100
+  },
+  {
+    "name": "selectback.png",
+    "w": 640,
+    "h": 480
+  },
+  {
+    "name": "shadow.png",
+    "w": 180,
+    "h": 294
+  },
+  {
+    "name": "sliderthumb.png",
+    "w": 24,
+    "h": 24
+  },
+  {
+    "name": "slidertrack.png",
+    "w": 208,
+    "h": 16
+  },
+  {
+    "name": "smallpinkstar.png",
+    "w": 16,
+    "h": 16
+  },
+  {
+    "name": "sparkle.png",
+    "w": 280,
+    "h": 20
+  },
+  {
+    "name": "sparkle_glow.png",
+    "w": 280,
+    "h": 20
+  },
+  {
+    "name": "sun.png",
+    "w": 111,
+    "h": 110
+  },
+  {
+    "name": "talkinghead.png",
+    "w": 180,
+    "h": 175
+  },
+  {
+    "name": "talkingheadmouths.png",
+    "w": 180,
+    "h": 1225
+  },
+  {
+    "name": "tile.png",
+    "w": 42,
+    "h": 42
+  },
+  {
+    "name": "tile2.png",
+    "w": 42,
+    "h": 42
+  },
+  {
+    "name": "torch.png",
+    "w": 126,
+    "h": 126
+  },
+  {
+    "name": "waitbar.png",
+    "w": 32,
+    "h": 16
+  },
+  {
+    "name": "wire.png",
+    "w": 234,
+    "h": 17
+  }
+]

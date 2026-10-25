@@ -1,0 +1,122 @@
+RankBackground: RankBackground.jpg (no mask)
+bigpinkstar: bigpinkstar.png (no mask)
+body: body.gif + _body.gif -> RGBA
+bomb: bomb.gif + _bomb.gif -> RGBA
+checkboxes: checkboxes.jpg (no mask)
+chest0: chest0.jpg + _chest0.gif -> RGBA
+chest1: chest1.jpg + _chest1.gif -> RGBA
+chest2: chest2.jpg + _chest2.gif -> RGBA
+chest3: chest3.jpg + _chest3.gif -> RGBA
+chest4: chest4.jpg + _chest4.gif -> RGBA
+city: city.gif + _city.gif -> RGBA
+clock: clock.gif + _clock.gif -> RGBA
+coinbronze: coinbronze.gif + _coinbronze.gif -> RGBA
+coinglow: coinglow.gif + _coinglow.gif -> RGBA
+coingold: coingold.gif + _coingold.gif -> RGBA
+coinplatinum: coinplatinum.gif + _coinplatinum.gif -> RGBA
+coinsilver: coinsilver.gif + _coinsilver.gif -> RGBA
+column: column.jpg (no mask)
+cursor_dragging: cursor_dragging.gif + _cursor_dragging.gif -> RGBA
+cursor_hand: cursor_hand.gif + _cursor_hand.gif -> RGBA
+cursor_pointer: cursor_pointer.gif + _cursor_pointer.gif -> RGBA
+cursor_text: cursor_text.gif (no mask)
+darkbutton: darkbutton.gif (no mask)
+daysky: daysky.jpg (no mask)
+dialog: dialog.jpg (no mask)
+dialogbutton: dialogbutton.gif (no mask)
+dust: dust.jpg + _dust.gif -> RGBA
+editbox: editbox.png (no mask)
+explosion: explosion.gif (no mask)
+explosion-strip: explosion-strip.gif (no mask)
+fireworksnova1: fireworksnova1.gif (no mask)
+fireworksrotate1: fireworksrotate1.gif (no mask)
+gem01: gem01.gif + _gem01.gif -> RGBA
+gem02: gem02.gif + _gem02.gif -> RGBA
+gem03: gem03.gif + _gem03.gif -> RGBA
+gem04: gem04.gif + _gem04.gif -> RGBA
+gem05: gem05.gif + _gem05.gif -> RGBA
+greenbox: greenbox.gif + _greenbox.gif -> RGBA
+ground: ground.jpg (no mask)
+halloffame03: halloffame03.jpg (no mask)
+headrotate1: headrotate1.gif + _headrotate1.gif -> RGBA
+headrotate2: headrotate2.gif + _headrotate2.gif -> RGBA
+help0: help0.gif (no mask)
+help1: help1.gif (no mask)
+help2: help2.gif (no mask)
+help3: help3.gif (no mask)
+help4: help4.gif (no mask)
+help5: help5.gif (no mask)
+help6: help6.jpg (no mask)
+help7: help7.gif (no mask)
+help8: help8.gif (no mask)
+highlight: highlight.gif + _highlight.gif -> RGBA
+highlightdanger: highlightdanger.gif (no mask)
+highlightwarning: highlightwarning.gif (no mask)
+hintbubble: hintbubble.gif + _hintbubble.gif -> RGBA
+hintonpiece: hintonpiece.gif + _hintonpiece.gif -> RGBA
+jar: jar.jpg + _jar.gif -> RGBA
+lanterndim: lanterndim.jpg + _lanterndim.gif -> RGBA
+lanternfrozen: lanternfrozen.jpg + _lanternfrozen.gif -> RGBA
+lanternoff: lanternoff.jpg + _lanternoff.gif -> RGBA
+lanternon: lanternon.jpg + _lanternon.gif -> RGBA
+leaf: leaf.gif + _leaf.gif -> RGBA
+loadinggraphic: loadinggraphic.jpg (no mask)
+match-glow: match-glow.jpg (no mask)
+matchesleft: matchesleft.jpg (no mask)
+matchflame: matchflame.png (no mask)
+multi: multi.gif + _multi.gif -> RGBA
+nightsky: nightsky.jpg (no mask)
+optionpress: optionpress.jpg (no mask)
+optionroll: optionroll.jpg (no mask)
+outofhole01: outofhole01.jpg (no mask)
+outofhole02: outofhole02.jpg (no mask)
+outofhole03: outofhole03.jpg (no mask)
+outofhole04: outofhole04.jpg (no mask)
+outofhole05: outofhole05.jpg (no mask)
+outofhole06: outofhole06.jpg (no mask)
+pausepress: pausepress.jpg (no mask)
+pauseroll: pauseroll.jpg (no mask)
+pipes: pipes.gif + _pipes.gif -> RGBA
+poleleft: poleleft.jpg + _poleleft.gif -> RGBA
+poleright: poleright.jpg + _poleright.gif -> RGBA
+popupbubble: popupbubble.gif + _popupbubble.gif -> RGBA
+quitpress: quitpress.jpg (no mask)
+quitroll: quitroll.jpg (no mask)
+rankstrip: rankstrip.gif + _rankstrip.gif -> RGBA
+register: register.gif + _register.gif -> RGBA
+rocket-glow: rocket-glow.jpg (no mask)
+rocket01: rocket01.jpg + _rocket01.gif -> RGBA
+rocket02: rocket02.jpg + _rocket02.gif -> RGBA
+rocket03: rocket03.jpg + _rocket03.gif -> RGBA
+rocket04: rocket04.jpg + _rocket04.gif -> RGBA
+rocket05: rocket05.jpg + _rocket05.gif -> RGBA
+rocket06: rocket06.jpg + _rocket06.gif -> RGBA
+rocket07: rocket07.jpg + _rocket07.gif -> RGBA
+rocket08: rocket08.jpg + _rocket08.gif -> RGBA
+rocket09: rocket09.jpg + _rocket09.gif -> RGBA
+rocket10: rocket10.jpg + _rocket10.gif -> RGBA
+rocketx: rocketx.jpg + _rocketx.gif -> RGBA
+selectback: selectback.jpg (no mask)
+shadow: shadow.gif + _shadow.gif -> RGBA
+sliderthumb: sliderthumb.gif + _sliderthumb.gif -> RGBA
+slidertrack: slidertrack.gif (no mask)
+smallpinkstar: smallpinkstar.png (no mask)
+sparkle: sparkle.gif (no mask)
+sun: sun.gif + _sun.gif -> RGBA
+talkinghead: talkinghead.gif + _talkinghead.gif -> RGBA
+talkingheadmouths: talkingheadmouths.gif + _talkingheadmouths.gif -> RGBA
+tile: tile.jpg (no mask)
+tile2: tile2.jpg (no mask)
+torch: torch.jpg + _torch.gif -> RGBA
+waitbar: waitbar.gif (no mask)
+wire: wire.jpg + _wire.gif -> RGBA
+match-glow_glow.png: luminance -> alpha
+rocket-glow_glow.png: luminance -> alpha
+explosion-strip_glow.png: luminance -> alpha
+sparkle_glow.png: luminance -> alpha
+fireworksnova1_glow.png: luminance -> alpha
+fireworksrotate1_glow.png: luminance -> alpha
+dust_glow.png: luminance -> alpha
+lanternon.png: luminance alpha (no native mask)
+matchflame.png: black-key -> soft alpha (10 frames x 50x60)
+pipes: 6 tinted RGBA sheets (white/green/orange/red/gold/shadow)

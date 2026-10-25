@@ -1,0 +1,225 @@
+{
+  "evidence_id": "ev_e9048e3187faadde848a4f6023e07272e873267221eedc8c5f5bf7bea683e309",
+  "subject": {
+    "name": "RocketMania.RWG",
+    "digest": {
+      "sha256": "800d3439950645efa4516ce2940217ef2bd371cdf7cf150f64b157a3790cf6ae"
+    },
+    "local_path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.RWG",
+    "format": "pe",
+    "architecture": null
+  },
+  "provider": {
+    "id": "rea-artifact-graph",
+    "name": "REA safe artifact graph provider",
+    "version": "1"
+  },
+  "analysis_profile": null,
+  "predicate_type": "rea.analysis",
+  "operation": "inspect_artifact",
+  "parameters": {
+    "integrity_policy": "fail",
+    "input_path": "source\\RocketMania.RWG"
+  },
+  "raw_result": null,
+  "normalized_result": {
+    "inspection_id": "ai_1a772815f702922d5dfa3239aa26bf54244b4a301275e4a8a616aed07afdeb04",
+    "subject": {
+      "manifest_id": "agm_a60d0b6abe32754918ef46253e71a3ae16bd86ad9f2b6320774111737a84eb98",
+      "root_artifact_id": "art_d94f2243453c1bdec07521952ef4d2590e5c4db714e10224597e9326f22b81f8",
+      "root_sha256": "800d3439950645efa4516ce2940217ef2bd371cdf7cf150f64b157a3790cf6ae",
+      "root_format": "pe"
+    },
+    "substeps": [
+      {
+        "substep_id": "ais_f28fd760124cf19aff4947ebf448eb0cdb80da9c87177f724681956ec3d32546",
+        "operation": "inventory_artifact",
+        "status": "completed",
+        "evidence_id": "ev_cdcff72c62dd0a1487a223e8e2531e5fd33882ae0dbf2b13b43109ae8beeeeb6",
+        "evidence": {
+          "evidence_id": "ev_cdcff72c62dd0a1487a223e8e2531e5fd33882ae0dbf2b13b43109ae8beeeeb6",
+          "subject": {
+            "name": "RocketMania.RWG",
+            "digest": {
+              "sha256": "800d3439950645efa4516ce2940217ef2bd371cdf7cf150f64b157a3790cf6ae"
+            },
+            "local_path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.RWG",
+            "format": "pe",
+            "architecture": null
+          },
+          "provider": {
+            "id": "rea-artifact-graph",
+            "name": "REA safe artifact graph provider",
+            "version": "1"
+          },
+          "analysis_profile": null,
+          "predicate_type": "rea.analysis",
+          "operation": "inventory_artifact",
+          "parameters": {
+            "integrity_policy": "fail"
+          },
+          "raw_result": null,
+          "normalized_result": {
+            "manifest": {
+              "manifest_id": "agm_a60d0b6abe32754918ef46253e71a3ae16bd86ad9f2b6320774111737a84eb98",
+              "root_artifact_id": "art_d94f2243453c1bdec07521952ef4d2590e5c4db714e10224597e9326f22b81f8",
+              "root_sha256": "800d3439950645efa4516ce2940217ef2bd371cdf7cf150f64b157a3790cf6ae",
+              "root_format": "pe",
+              "graph_sha256": "f945cbf7d3999217c84b1e6940b13f6cac3ab911f8e1bb72a4ec9785b86b9d90",
+              "node_count": 1,
+              "occurrence_count": 1,
+              "edge_count": 0
+            },
+            "nodes": [
+              {
+                "artifact_id": "art_d94f2243453c1bdec07521952ef4d2590e5c4db714e10224597e9326f22b81f8",
+                "format": "pe",
+                "sha256": "800d3439950645efa4516ce2940217ef2bd371cdf7cf150f64b157a3790cf6ae",
+                "size": 1019904,
+                "media_type": null,
+                "architecture": null,
+                "content_state": "materialized",
+                "limitations": []
+              }
+            ],
+            "occurrences": [
+              {
+                "occurrence_id": "occ_a157b3a4c7b710eba0631f018e760f378871f107208cbc04ce93e4c7fde1ca13",
+                "artifact_id": "art_d94f2243453c1bdec07521952ef4d2590e5c4db714e10224597e9326f22b81f8",
+                "parent_occurrence_id": null,
+                "logical_path": ".",
+                "entry_kind": "file",
+                "artifact_kind": "executable",
+                "artifact_format": "pe",
+                "declared_size": 1019904,
+                "compressed_size": null,
+                "executable": false,
+                "encrypted": false,
+                "hash_status": "verified",
+                "source_location": null,
+                "limitations": []
+              }
+            ],
+            "edges": [],
+            "provenance": [],
+            "integrity_contradictions": [],
+            "coverage": {
+              "scope": "root",
+              "status": "complete"
+            },
+            "limitations": [
+              "Inventory covers root bytes only; child container entries were not examined."
+            ]
+          },
+          "confidence": "observed",
+          "authority": "shipped-artifact",
+          "environment": null,
+          "limitations": [
+            "Inventory covers root bytes only; child container entries were not examined."
+          ],
+          "relationship_coverage": null,
+          "locations": [],
+          "evidence_links": []
+        }
+      }
+    ],
+    "observations": [
+      {
+        "observation_id": "aio_d56483f58a457aa0c253abed58cc215f42e1c8f5059abbc82071390aaae2932b",
+        "kind": "root-manifest",
+        "subject": "art_d94f2243453c1bdec07521952ef4d2590e5c4db714e10224597e9326f22b81f8",
+        "value": {
+          "manifest_id": "agm_a60d0b6abe32754918ef46253e71a3ae16bd86ad9f2b6320774111737a84eb98",
+          "root_artifact_id": "art_d94f2243453c1bdec07521952ef4d2590e5c4db714e10224597e9326f22b81f8",
+          "root_sha256": "800d3439950645efa4516ce2940217ef2bd371cdf7cf150f64b157a3790cf6ae",
+          "root_format": "pe",
+          "graph_sha256": "f945cbf7d3999217c84b1e6940b13f6cac3ab911f8e1bb72a4ec9785b86b9d90",
+          "node_count": 1,
+          "occurrence_count": 1,
+          "edge_count": 0
+        },
+        "evidence_id": "ev_cdcff72c62dd0a1487a223e8e2531e5fd33882ae0dbf2b13b43109ae8beeeeb6"
+      }
+    ],
+    "hypotheses": [
+      {
+        "hypothesis_id": "aih_c1b3227d6eb6fadf28959485e02008890b07be08c812a5af14f61b45026a8e85",
+        "statement": "The PE artifact may contain managed CLI metadata or native code; inventory bytes alone do not distinguish them.",
+        "confidence": "low",
+        "basis_evidence_ids": [
+          "ev_cdcff72c62dd0a1487a223e8e2531e5fd33882ae0dbf2b13b43109ae8beeeeb6"
+        ],
+        "limitation": "Format classification proposes a bounded follow-up; it is not semantic proof."
+      }
+    ],
+    "contradictions": [],
+    "unexplored_branches": [
+      {
+        "branch_id": "aib_08a3173540404472f4633b5f9f2f2ab14f17312082017096ebcaa83d37a35794",
+        "reason": "format-specific-analysis-required",
+        "detail": "inspect_managed_artifact was not run by provider-neutral artifact inspection.",
+        "next_probe": {
+          "operation": "inspect_managed_artifact",
+          "rationale": "Check execution-free CLI metadata before choosing a deep native provider.",
+          "authority": "managed-static-analysis"
+        },
+        "evidence_id": "ev_cdcff72c62dd0a1487a223e8e2531e5fd33882ae0dbf2b13b43109ae8beeeeb6"
+      },
+      {
+        "branch_id": "aib_8fb47de95754943e8751ba39c77987feeb6920985bae21082ca982f1a783df3b",
+        "reason": "format-specific-analysis-required",
+        "detail": "open_binary was not run by provider-neutral artifact inspection.",
+        "next_probe": {
+          "operation": "open_binary",
+          "rationale": "Open as native code only when managed inspection reports a native or mixed boundary.",
+          "authority": "native-analysis-provider"
+        },
+        "evidence_id": "ev_cdcff72c62dd0a1487a223e8e2531e5fd33882ae0dbf2b13b43109ae8beeeeb6"
+      }
+    ],
+    "next_probes": [
+      {
+        "operation": "inspect_managed_artifact",
+        "rationale": "Check execution-free CLI metadata before choosing a deep native provider.",
+        "authority": "managed-static-analysis"
+      },
+      {
+        "operation": "open_binary",
+        "rationale": "Open as native code only when managed inspection reports a native or mixed boundary.",
+        "authority": "native-analysis-provider"
+      }
+    ],
+    "coverage": {
+      "status": "complete-within-substeps",
+      "substeps_completed": 1,
+      "observations_retained": 1,
+      "observations_omitted": 0,
+      "hypotheses_retained": 1,
+      "hypotheses_omitted": 0,
+      "unexplored_branches_retained": 2,
+      "unexplored_branches_omitted": 0,
+      "next_probes_retained": 2,
+      "next_probes_omitted": 0
+    },
+    "evidence_links": [
+      "ev_cdcff72c62dd0a1487a223e8e2531e5fd33882ae0dbf2b13b43109ae8beeeeb6"
+    ],
+    "limitations": [
+      "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+      "Inventory covers root bytes only; child container entries were not examined."
+    ]
+  },
+  "confidence": "observed",
+  "authority": "shipped-artifact",
+  "environment": null,
+  "limitations": [
+    "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+    "Inventory covers root bytes only; child container entries were not examined."
+  ],
+  "relationship_coverage": null,
+  "locations": [],
+  "evidence_links": [
+    "ev_cdcff72c62dd0a1487a223e8e2531e5fd33882ae0dbf2b13b43109ae8beeeeb6"
+  ],
+  "caller_input_path": "source\\RocketMania.RWG"
+}

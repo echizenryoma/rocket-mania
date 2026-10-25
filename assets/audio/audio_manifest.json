@@ -1,0 +1,347 @@
+{
+  "ba_ding_01b": {
+    "file": "sfx/ba_ding_01b.ogg",
+    "original": "Ba Ding 01b",
+    "voice": false
+  },
+  "ba_ding_02b": {
+    "file": "sfx/ba_ding_02b.ogg",
+    "original": "Ba Ding 02b",
+    "voice": false
+  },
+  "ba_ding_03b": {
+    "file": "sfx/ba_ding_03b.ogg",
+    "original": "Ba Ding 03b",
+    "voice": false
+  },
+  "ba_ding_04b": {
+    "file": "sfx/ba_ding_04b.ogg",
+    "original": "Ba Ding 04b",
+    "voice": false
+  },
+  "ba_ding_05b": {
+    "file": "sfx/ba_ding_05b.ogg",
+    "original": "Ba Ding 05b",
+    "voice": false
+  },
+  "block_rotating_03": {
+    "file": "sfx/block_rotating_03.ogg",
+    "original": "Block Rotating 03",
+    "voice": false
+  },
+  "ching_01": {
+    "file": "sfx/ching_01.ogg",
+    "original": "Ching 01",
+    "voice": false
+  },
+  "ching_02": {
+    "file": "sfx/ching_02.ogg",
+    "original": "Ching 02",
+    "voice": false
+  },
+  "ching_05": {
+    "file": "sfx/ching_05.ogg",
+    "original": "Ching 05",
+    "voice": false
+  },
+  "cockeral_crowing_03": {
+    "file": "sfx/cockeral_crowing_03.ogg",
+    "original": "Cockeral Crowing 03",
+    "voice": false
+  },
+  "coin_leaving_treasure_chest_05": {
+    "file": "sfx/coin_leaving_treasure_chest_05.ogg",
+    "original": "Coin Leaving Treasure Chest 05",
+    "voice": false
+  },
+  "crowd_applause_01": {
+    "file": "sfx/crowd_applause_01.ogg",
+    "original": "Crowd Applause 01",
+    "voice": false
+  },
+  "crowd_applause_02": {
+    "file": "sfx/crowd_applause_02.ogg",
+    "original": "Crowd Applause 02",
+    "voice": false
+  },
+  "crowd_applause_04": {
+    "file": "sfx/crowd_applause_04.ogg",
+    "original": "Crowd Applause 04",
+    "voice": false
+  },
+  "crowd_oohs_04c": {
+    "file": "sfx/crowd_oohs_04c.ogg",
+    "original": "Crowd Oohs 04c",
+    "voice": false
+  },
+  "crowd_oohs_05": {
+    "file": "sfx/crowd_oohs_05.ogg",
+    "original": "Crowd Oohs 05",
+    "voice": false
+  },
+  "crowd_oohs_07b": {
+    "file": "sfx/crowd_oohs_07b.ogg",
+    "original": "Crowd Oohs 07b",
+    "voice": false
+  },
+  "crowd_oohs_08b": {
+    "file": "sfx/crowd_oohs_08b.ogg",
+    "original": "Crowd Oohs 08b",
+    "voice": false
+  },
+  "crowd_oohs_11": {
+    "file": "sfx/crowd_oohs_11.ogg",
+    "original": "Crowd Oohs 11",
+    "voice": false
+  },
+  "dragon_breathing_fire_05": {
+    "file": "sfx/dragon_breathing_fire_05.ogg",
+    "original": "Dragon Breathing Fire 05",
+    "voice": false
+  },
+  "explosion_01": {
+    "file": "sfx/explosion_01.ogg",
+    "original": "Explosion 01",
+    "voice": false
+  },
+  "firework_explosion_01": {
+    "file": "sfx/firework_explosion_01.ogg",
+    "original": "Firework Explosion 01",
+    "voice": false
+  },
+  "firework_explosion_03": {
+    "file": "sfx/firework_explosion_03.ogg",
+    "original": "Firework Explosion 03",
+    "voice": false
+  },
+  "firework_explosion_04": {
+    "file": "sfx/firework_explosion_04.ogg",
+    "original": "Firework Explosion 04",
+    "voice": false
+  },
+  "firework_explosion_05": {
+    "file": "sfx/firework_explosion_05.ogg",
+    "original": "Firework Explosion 05",
+    "voice": false
+  },
+  "firework_explosion_06": {
+    "file": "sfx/firework_explosion_06.ogg",
+    "original": "Firework Explosion 06",
+    "voice": false
+  },
+  "firework_explosion_07": {
+    "file": "sfx/firework_explosion_07.ogg",
+    "original": "Firework Explosion 07",
+    "voice": false
+  },
+  "fuse_burning_01": {
+    "file": "sfx/fuse_burning_01.ogg",
+    "original": "Fuse Burning 01",
+    "voice": false
+  },
+  "fuse_burning_01d_short": {
+    "file": "sfx/fuse_burning_01d_short.ogg",
+    "original": "Fuse Burning 01d short",
+    "voice": false
+  },
+  "gem_picked_up_shift_1": {
+    "file": "sfx/gem_picked_up_shift_1.ogg",
+    "original": "Gem Picked Up shift 1",
+    "voice": false
+  },
+  "gem_picked_up_shift_2": {
+    "file": "sfx/gem_picked_up_shift_2.ogg",
+    "original": "Gem Picked Up shift 2",
+    "voice": false
+  },
+  "gem_picked_up_shift_3": {
+    "file": "sfx/gem_picked_up_shift_3.ogg",
+    "original": "Gem Picked Up shift 3",
+    "voice": false
+  },
+  "gem_picked_up_shift_4": {
+    "file": "sfx/gem_picked_up_shift_4.ogg",
+    "original": "Gem Picked Up shift 4",
+    "voice": false
+  },
+  "gem_picked_up": {
+    "file": "sfx/gem_picked_up.ogg",
+    "original": "Gem Picked Up",
+    "voice": false
+  },
+  "hint_popup_01": {
+    "file": "sfx/hint_popup_01.ogg",
+    "original": "Hint Popup 01",
+    "voice": false
+  },
+  "lantern_01": {
+    "file": "sfx/lantern_01.ogg",
+    "original": "Lantern 01",
+    "voice": false
+  },
+  "magic_rocket_upgraded_02": {
+    "file": "sfx/magic_rocket_upgraded_02.ogg",
+    "original": "Magic Rocket Upgraded 02",
+    "voice": false
+  },
+  "magic_rocket_upgraded_03": {
+    "file": "sfx/magic_rocket_upgraded_03.ogg",
+    "original": "Magic Rocket Upgraded 03",
+    "voice": false
+  },
+  "magic_tinkeling_sound_with_ping_01b": {
+    "file": "sfx/magic_tinkeling_sound_with_ping_01b.ogg",
+    "original": "Magic Tinkeling Sound With Ping 01b",
+    "voice": false
+  },
+  "ot_new_ice_cubes_01b": {
+    "file": "sfx/ot_new_ice_cubes_01b.ogg",
+    "original": "ot - New Ice Cubes 01b",
+    "voice": false
+  },
+  "ot_new_ice_cubes_02b": {
+    "file": "sfx/ot_new_ice_cubes_02b.ogg",
+    "original": "ot - New Ice Cubes 02b",
+    "voice": false
+  },
+  "rocket_being_bought_02": {
+    "file": "sfx/rocket_being_bought_02.ogg",
+    "original": "Rocket Being Bought 02",
+    "voice": false
+  },
+  "rocket_launch_woosh_03b": {
+    "file": "sfx/rocket_launch_woosh_03b.ogg",
+    "original": "Rocket Launch Woosh 03b",
+    "voice": false
+  },
+  "timer_danger_06": {
+    "file": "sfx/timer_danger_06.ogg",
+    "original": "Timer Danger 06",
+    "voice": false
+  },
+  "ting_02b_shift_2": {
+    "file": "sfx/ting_02b_shift_2.ogg",
+    "original": "Ting 02b shift 2",
+    "voice": false
+  },
+  "ting_02b_shift_4": {
+    "file": "sfx/ting_02b_shift_4.ogg",
+    "original": "Ting 02b shift 4",
+    "voice": false
+  },
+  "ting_02b_shift_6": {
+    "file": "sfx/ting_02b_shift_6.ogg",
+    "original": "Ting 02b shift 6",
+    "voice": false
+  },
+  "ting_02b_shift_8": {
+    "file": "sfx/ting_02b_shift_8.ogg",
+    "original": "Ting 02b shift 8",
+    "voice": false
+  },
+  "ting_02b": {
+    "file": "sfx/ting_02b.ogg",
+    "original": "Ting 02b",
+    "voice": false
+  },
+  "tube_glow_01": {
+    "file": "sfx/tube_glow_01.ogg",
+    "original": "Tube Glow 01",
+    "voice": false
+  },
+  "tubebump": {
+    "file": "sfx/tubebump.ogg",
+    "original": "tubebump",
+    "voice": false
+  },
+  "tubetricks_sting_one_v01": {
+    "file": "sfx/tubetricks_sting_one_v01.ogg",
+    "original": "Tubetricks Sting One v01",
+    "voice": false
+  },
+  "tubetricks_sting_two_v01": {
+    "file": "sfx/tubetricks_sting_two_v01.ogg",
+    "original": "Tubetricks Sting Two v01",
+    "voice": false
+  },
+  "ui_little_beep_05b": {
+    "file": "sfx/ui_little_beep_05b.ogg",
+    "original": "UI Little Beep 05b",
+    "voice": false
+  },
+  "click_on_the_tile_to_rotate_it_01": {
+    "file": "sfx/click_on_the_tile_to_rotate_it_01.ogg",
+    "original": "Click On The Tile To Rotate It___ 01",
+    "voice": true
+  },
+  "game_over_02": {
+    "file": "sfx/game_over_02.ogg",
+    "original": "Game Over 02",
+    "voice": true
+  },
+  "get_ready_02": {
+    "file": "sfx/get_ready_02.ogg",
+    "original": "Get Ready 02",
+    "voice": true
+  },
+  "lets_launch_some_fireworks_01": {
+    "file": "sfx/lets_launch_some_fireworks_01.ogg",
+    "original": "Let's Launch Some Fireworks 01",
+    "voice": true
+  },
+  "level_up_02": {
+    "file": "sfx/level_up_02.ogg",
+    "original": "Level Up 02",
+    "voice": true
+  },
+  "out_of_time_02": {
+    "file": "sfx/out_of_time_02.ogg",
+    "original": "Out Of Time 02",
+    "voice": true
+  },
+  "these_are_the_master_rocketeers_06": {
+    "file": "sfx/these_are_the_master_rocketeers_06.ogg",
+    "original": "These Are The Master Rocketeers 06",
+    "voice": true
+  },
+  "this_is_your_final_rank_07": {
+    "file": "sfx/this_is_your_final_rank_07.ogg",
+    "original": "This Is Your Final Rank 07",
+    "voice": true
+  },
+  "welcome_to_rocket_mania_03": {
+    "file": "sfx/welcome_to_rocket_mania_03.ogg",
+    "original": "Welcome To Rocket Mania 03",
+    "voice": true
+  },
+  "well_done_01": {
+    "file": "sfx/well_done_01.ogg",
+    "original": "Well Done 01",
+    "voice": true
+  },
+  "you_have_got_a_high_score_04": {
+    "file": "sfx/you_have_got_a_high_score_04.ogg",
+    "original": "You Have Got A High Score 04",
+    "voice": true
+  },
+  "bgm_game": {
+    "file": "music/bgm_game.ogg",
+    "original": "bgm_game",
+    "music": true
+  },
+  "bgm_gameover": {
+    "file": "music/bgm_gameover.ogg",
+    "original": "bgm_gameover",
+    "music": true
+  },
+  "bgm_levelup": {
+    "file": "music/bgm_levelup.ogg",
+    "original": "bgm_levelup",
+    "music": true
+  },
+  "bgm_menu": {
+    "file": "music/bgm_menu.ogg",
+    "original": "bgm_menu",
+    "music": true
+  }
+}

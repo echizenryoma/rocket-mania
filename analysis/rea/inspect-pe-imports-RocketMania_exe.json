@@ -1,0 +1,1618 @@
+{
+  "evidence_id": "ev_be33953197b4345a192f1ee1e870fdbb24a537fc21d235c3be584a99290f2a63",
+  "subject": {
+    "name": "RocketMania.exe",
+    "digest": {
+      "sha256": "cafa00d151b877dbe3a666bedb82c737fab2ce14176b79c5ed730f547edee3a1"
+    },
+    "local_path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.exe",
+    "format": "pe",
+    "architecture": "x86"
+  },
+  "provider": {
+    "id": "rea-pe-imports",
+    "name": "REA PE import parser",
+    "version": "1"
+  },
+  "analysis_profile": null,
+  "predicate_type": "rea.analysis",
+  "operation": "inspect_pe_imports",
+  "parameters": {
+    "path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.exe",
+    "max_file_bytes": 67108864,
+    "max_dlls": 256,
+    "max_functions": 8192
+  },
+  "raw_result": null,
+  "normalized_result": {
+    "artifact": {
+      "path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.exe",
+      "sha256": "cafa00d151b877dbe3a666bedb82c737fab2ce14176b79c5ed730f547edee3a1",
+      "bytes": 253952
+    },
+    "format": "pe32",
+    "machine": 332,
+    "bits": 32,
+    "architecture": "386",
+    "import_directory": {
+      "rva": 172600,
+      "size": 160,
+      "locations": [
+        {
+          "offset": 172600,
+          "bytes": 160
+        }
+      ]
+    },
+    "delay_import_directory": null,
+    "imports": [
+      {
+        "index": 0,
+        "name": "KERNEL32.DLL",
+        "name_rva": 174290,
+        "original_first_thunk_rva": 0,
+        "first_thunk_rva": 163980,
+        "time_date_stamp": 0,
+        "forwarder_chain": 0,
+        "location": {
+          "offset": 172600,
+          "bytes": 20
+        },
+        "functions": [
+          {
+            "hint": 0,
+            "name": "WaitForSingleObject",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163980,
+            "thunk_hex": "2a850"
+          },
+          {
+            "hint": 0,
+            "name": "CreateEventA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163984,
+            "thunk_hex": "2a866"
+          },
+          {
+            "hint": 0,
+            "name": "Module32Next",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163988,
+            "thunk_hex": "2a876"
+          },
+          {
+            "hint": 0,
+            "name": "Module32First",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163992,
+            "thunk_hex": "2a886"
+          },
+          {
+            "hint": 0,
+            "name": "LocalFree",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163996,
+            "thunk_hex": "2a896"
+          },
+          {
+            "hint": 0,
+            "name": "FormatMessageA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164000,
+            "thunk_hex": "2a8a2"
+          },
+          {
+            "hint": 0,
+            "name": "CreateMutexA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164004,
+            "thunk_hex": "2a8b4"
+          },
+          {
+            "hint": 0,
+            "name": "OpenMutexA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164008,
+            "thunk_hex": "2a8c4"
+          },
+          {
+            "hint": 0,
+            "name": "FreeEnvironmentStringsW",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164012,
+            "thunk_hex": "2afea"
+          },
+          {
+            "hint": 0,
+            "name": "CreateThread",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164016,
+            "thunk_hex": "2a7f2"
+          },
+          {
+            "hint": 0,
+            "name": "GetCurrentThread",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164020,
+            "thunk_hex": "2a7de"
+          },
+          {
+            "hint": 0,
+            "name": "SetEnvironmentVariableA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164024,
+            "thunk_hex": "2a7c4"
+          },
+          {
+            "hint": 0,
+            "name": "MulDiv",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164028,
+            "thunk_hex": "2a7ba"
+          },
+          {
+            "hint": 0,
+            "name": "LocalAlloc",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164032,
+            "thunk_hex": "2a7ac"
+          },
+          {
+            "hint": 0,
+            "name": "WriteFile",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164036,
+            "thunk_hex": "2a7a0"
+          },
+          {
+            "hint": 0,
+            "name": "ReadFile",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164040,
+            "thunk_hex": "2a794"
+          },
+          {
+            "hint": 0,
+            "name": "GetFileSize",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164044,
+            "thunk_hex": "2a786"
+          },
+          {
+            "hint": 0,
+            "name": "CreateToolhelp32Snapshot",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164048,
+            "thunk_hex": "2a76a"
+          },
+          {
+            "hint": 0,
+            "name": "GetCurrentProcessId",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164052,
+            "thunk_hex": "2a754"
+          },
+          {
+            "hint": 0,
+            "name": "RaiseException",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164056,
+            "thunk_hex": "2b15e"
+          },
+          {
+            "hint": 0,
+            "name": "CompareStringW",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164060,
+            "thunk_hex": "2b14c"
+          },
+          {
+            "hint": 0,
+            "name": "CompareStringA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164064,
+            "thunk_hex": "2b13a"
+          },
+          {
+            "hint": 0,
+            "name": "GetOEMCP",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164068,
+            "thunk_hex": "2b12e"
+          },
+          {
+            "hint": 0,
+            "name": "GetACP",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164072,
+            "thunk_hex": "2b124"
+          },
+          {
+            "hint": 0,
+            "name": "GetCPInfo",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164076,
+            "thunk_hex": "2b118"
+          },
+          {
+            "hint": 0,
+            "name": "lstrlenA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164080,
+            "thunk_hex": "2b10c"
+          },
+          {
+            "hint": 0,
+            "name": "LoadLibraryA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164084,
+            "thunk_hex": "2a840"
+          },
+          {
+            "hint": 0,
+            "name": "GetStringTypeA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164088,
+            "thunk_hex": "2b0e8"
+          },
+          {
+            "hint": 0,
+            "name": "LCMapStringW",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164092,
+            "thunk_hex": "2b0d8"
+          },
+          {
+            "hint": 0,
+            "name": "LCMapStringA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164096,
+            "thunk_hex": "2b0c8"
+          },
+          {
+            "hint": 0,
+            "name": "MultiByteToWideChar",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164100,
+            "thunk_hex": "2b0b2"
+          },
+          {
+            "hint": 0,
+            "name": "SetStdHandle",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164104,
+            "thunk_hex": "2b0a2"
+          },
+          {
+            "hint": 0,
+            "name": "FlushFileBuffers",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164108,
+            "thunk_hex": "2b08e"
+          },
+          {
+            "hint": 0,
+            "name": "SetFilePointer",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164112,
+            "thunk_hex": "2b07c"
+          },
+          {
+            "hint": 0,
+            "name": "GetFileType",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164116,
+            "thunk_hex": "2b06e"
+          },
+          {
+            "hint": 0,
+            "name": "GetStdHandle",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164120,
+            "thunk_hex": "2b05e"
+          },
+          {
+            "hint": 0,
+            "name": "SetHandleCount",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164124,
+            "thunk_hex": "2b04c"
+          },
+          {
+            "hint": 0,
+            "name": "GetEnvironmentStringsW",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164128,
+            "thunk_hex": "2b032"
+          },
+          {
+            "hint": 0,
+            "name": "Process32First",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164132,
+            "thunk_hex": "2a742"
+          },
+          {
+            "hint": 0,
+            "name": "Process32Next",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164136,
+            "thunk_hex": "2a732"
+          },
+          {
+            "hint": 0,
+            "name": "CloseHandle",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164140,
+            "thunk_hex": "2a5bc"
+          },
+          {
+            "hint": 0,
+            "name": "CreateFileA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164144,
+            "thunk_hex": "2a724"
+          },
+          {
+            "hint": 0,
+            "name": "ResetEvent",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164148,
+            "thunk_hex": "2a716"
+          },
+          {
+            "hint": 0,
+            "name": "GetCurrentProcess",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164152,
+            "thunk_hex": "2a702"
+          },
+          {
+            "hint": 0,
+            "name": "DuplicateHandle",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164156,
+            "thunk_hex": "2a6f0"
+          },
+          {
+            "hint": 0,
+            "name": "GetLastError",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164160,
+            "thunk_hex": "2a6e0"
+          },
+          {
+            "hint": 0,
+            "name": "OutputDebugStringA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164164,
+            "thunk_hex": "2a6ca"
+          },
+          {
+            "hint": 0,
+            "name": "SuspendThread",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164168,
+            "thunk_hex": "2a6ba"
+          },
+          {
+            "hint": 0,
+            "name": "CreateProcessA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164172,
+            "thunk_hex": "2a6a8"
+          },
+          {
+            "hint": 0,
+            "name": "ResumeThread",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164176,
+            "thunk_hex": "2a698"
+          },
+          {
+            "hint": 0,
+            "name": "WriteProcessMemory",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164180,
+            "thunk_hex": "2a682"
+          },
+          {
+            "hint": 0,
+            "name": "OpenProcess",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164184,
+            "thunk_hex": "2a674"
+          },
+          {
+            "hint": 0,
+            "name": "ReadProcessMemory",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164188,
+            "thunk_hex": "2a660"
+          },
+          {
+            "hint": 0,
+            "name": "SetCurrentDirectoryA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164192,
+            "thunk_hex": "2a648"
+          },
+          {
+            "hint": 0,
+            "name": "GetModuleFileNameA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164196,
+            "thunk_hex": "2a632"
+          },
+          {
+            "hint": 0,
+            "name": "GetCurrentDirectoryA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164200,
+            "thunk_hex": "2a61a"
+          },
+          {
+            "hint": 0,
+            "name": "FindFirstFileA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164204,
+            "thunk_hex": "2a608"
+          },
+          {
+            "hint": 0,
+            "name": "FindClose",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164208,
+            "thunk_hex": "2a5fc"
+          },
+          {
+            "hint": 0,
+            "name": "TerminateProcess",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164212,
+            "thunk_hex": "2a5e8"
+          },
+          {
+            "hint": 0,
+            "name": "Sleep",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164216,
+            "thunk_hex": "2a5e0"
+          },
+          {
+            "hint": 0,
+            "name": "GetEnvironmentStrings",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164220,
+            "thunk_hex": "2b01a"
+          },
+          {
+            "hint": 0,
+            "name": "FreeEnvironmentStringsA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164224,
+            "thunk_hex": "2afd0"
+          },
+          {
+            "hint": 0,
+            "name": "GetProcAddress",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164228,
+            "thunk_hex": "2a82e"
+          },
+          {
+            "hint": 0,
+            "name": "GetTickCount",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164232,
+            "thunk_hex": "2a81e"
+          },
+          {
+            "hint": 0,
+            "name": "GetStringTypeW",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164236,
+            "thunk_hex": "2b0fa"
+          },
+          {
+            "hint": 0,
+            "name": "GetExitCodeProcess",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164240,
+            "thunk_hex": "2a5ca"
+          },
+          {
+            "hint": 0,
+            "name": "WaitForMultipleObjectsEx",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164244,
+            "thunk_hex": "2a802"
+          },
+          {
+            "hint": 0,
+            "name": "DeleteFileA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164248,
+            "thunk_hex": "2ad0e"
+          },
+          {
+            "hint": 0,
+            "name": "SetFileAttributesA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164252,
+            "thunk_hex": "2ad1c"
+          },
+          {
+            "hint": 0,
+            "name": "FindNextFileA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164256,
+            "thunk_hex": "2ad32"
+          },
+          {
+            "hint": 0,
+            "name": "MoveFileA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164260,
+            "thunk_hex": "2ad42"
+          },
+          {
+            "hint": 0,
+            "name": "RemoveDirectoryA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164264,
+            "thunk_hex": "2ad4e"
+          },
+          {
+            "hint": 0,
+            "name": "FreeLibrary",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164268,
+            "thunk_hex": "2ad62"
+          },
+          {
+            "hint": 0,
+            "name": "FileTimeToDosDateTime",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164272,
+            "thunk_hex": "2ad70"
+          },
+          {
+            "hint": 0,
+            "name": "GetSystemTimeAsFileTime",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164276,
+            "thunk_hex": "2ad88"
+          },
+          {
+            "hint": 0,
+            "name": "GetFileAttributesA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164280,
+            "thunk_hex": "2ada2"
+          },
+          {
+            "hint": 0,
+            "name": "CreateDirectoryA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164284,
+            "thunk_hex": "2adb8"
+          },
+          {
+            "hint": 0,
+            "name": "GetVersion",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164288,
+            "thunk_hex": "2adcc"
+          },
+          {
+            "hint": 0,
+            "name": "HeapFree",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164292,
+            "thunk_hex": "2adda"
+          },
+          {
+            "hint": 0,
+            "name": "HeapAlloc",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164296,
+            "thunk_hex": "2ade6"
+          },
+          {
+            "hint": 0,
+            "name": "GetModuleHandleA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164300,
+            "thunk_hex": "2adf2"
+          },
+          {
+            "hint": 0,
+            "name": "GetStartupInfoA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164304,
+            "thunk_hex": "2ae06"
+          },
+          {
+            "hint": 0,
+            "name": "GetCommandLineA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164308,
+            "thunk_hex": "2ae18"
+          },
+          {
+            "hint": 0,
+            "name": "ExitProcess",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164312,
+            "thunk_hex": "2ae2a"
+          },
+          {
+            "hint": 0,
+            "name": "SetEndOfFile",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164316,
+            "thunk_hex": "2ae38"
+          },
+          {
+            "hint": 0,
+            "name": "InterlockedDecrement",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164320,
+            "thunk_hex": "2ae48"
+          },
+          {
+            "hint": 0,
+            "name": "InterlockedIncrement",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164324,
+            "thunk_hex": "2ae60"
+          },
+          {
+            "hint": 0,
+            "name": "HeapReAlloc",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164328,
+            "thunk_hex": "2ae78"
+          },
+          {
+            "hint": 0,
+            "name": "HeapSize",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164332,
+            "thunk_hex": "2ae86"
+          },
+          {
+            "hint": 0,
+            "name": "GetCurrentThreadId",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164336,
+            "thunk_hex": "2ae92"
+          },
+          {
+            "hint": 0,
+            "name": "TlsSetValue",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164340,
+            "thunk_hex": "2aea8"
+          },
+          {
+            "hint": 0,
+            "name": "TlsAlloc",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164344,
+            "thunk_hex": "2aeb6"
+          },
+          {
+            "hint": 0,
+            "name": "SetLastError",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164348,
+            "thunk_hex": "2aec2"
+          },
+          {
+            "hint": 0,
+            "name": "TlsGetValue",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164352,
+            "thunk_hex": "2aed2"
+          },
+          {
+            "hint": 0,
+            "name": "RtlUnwind",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164356,
+            "thunk_hex": "2aee0"
+          },
+          {
+            "hint": 0,
+            "name": "GetEnvironmentVariableA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164360,
+            "thunk_hex": "2aeec"
+          },
+          {
+            "hint": 0,
+            "name": "GetVersionExA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164364,
+            "thunk_hex": "2af06"
+          },
+          {
+            "hint": 0,
+            "name": "HeapDestroy",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164368,
+            "thunk_hex": "2af16"
+          },
+          {
+            "hint": 0,
+            "name": "HeapCreate",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164372,
+            "thunk_hex": "2af24"
+          },
+          {
+            "hint": 0,
+            "name": "VirtualFree",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164376,
+            "thunk_hex": "2af32"
+          },
+          {
+            "hint": 0,
+            "name": "VirtualAlloc",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164380,
+            "thunk_hex": "2af40"
+          },
+          {
+            "hint": 0,
+            "name": "InitializeCriticalSection",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164384,
+            "thunk_hex": "2af50"
+          },
+          {
+            "hint": 0,
+            "name": "DeleteCriticalSection",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164388,
+            "thunk_hex": "2af6c"
+          },
+          {
+            "hint": 0,
+            "name": "EnterCriticalSection",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164392,
+            "thunk_hex": "2af84"
+          },
+          {
+            "hint": 0,
+            "name": "LeaveCriticalSection",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164396,
+            "thunk_hex": "2af9c"
+          },
+          {
+            "hint": 0,
+            "name": "UnhandledExceptionFilter",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164400,
+            "thunk_hex": "2afb4"
+          },
+          {
+            "hint": 0,
+            "name": "WideCharToMultiByte",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164404,
+            "thunk_hex": "2b004"
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "name": "ADVAPI32.dll",
+        "name_rva": 175258,
+        "original_first_thunk_rva": 0,
+        "first_thunk_rva": 163840,
+        "time_date_stamp": 0,
+        "forwarder_chain": 0,
+        "location": {
+          "offset": 172620,
+          "bytes": 20
+        },
+        "functions": [
+          {
+            "hint": 0,
+            "name": "CryptDestroyHash",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163840,
+            "thunk_hex": "2b1ac"
+          },
+          {
+            "hint": 0,
+            "name": "RegOpenKeyExA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163844,
+            "thunk_hex": "2ac8a"
+          },
+          {
+            "hint": 0,
+            "name": "RegQueryValueExA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163848,
+            "thunk_hex": "2ac76"
+          },
+          {
+            "hint": 0,
+            "name": "RegCreateKeyExA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163852,
+            "thunk_hex": "2ac64"
+          },
+          {
+            "hint": 0,
+            "name": "RegSetValueExA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163856,
+            "thunk_hex": "2ac52"
+          },
+          {
+            "hint": 0,
+            "name": "RegCloseKey",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163860,
+            "thunk_hex": "2ac44"
+          },
+          {
+            "hint": 0,
+            "name": "CryptAcquireContextA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163864,
+            "thunk_hex": "2b21e"
+          },
+          {
+            "hint": 0,
+            "name": "CryptCreateHash",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163868,
+            "thunk_hex": "2b20c"
+          },
+          {
+            "hint": 0,
+            "name": "CryptHashData",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163872,
+            "thunk_hex": "2b1fc"
+          },
+          {
+            "hint": 0,
+            "name": "CryptImportKey",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163876,
+            "thunk_hex": "2b1ea"
+          },
+          {
+            "hint": 0,
+            "name": "CryptVerifySignatureA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163880,
+            "thunk_hex": "2b1d2"
+          },
+          {
+            "hint": 0,
+            "name": "CryptDestroyKey",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163884,
+            "thunk_hex": "2b1c0"
+          },
+          {
+            "hint": 0,
+            "name": "CryptReleaseContext",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163888,
+            "thunk_hex": "2b196"
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "name": "COMCTL32.dll",
+        "name_rva": 175360,
+        "original_first_thunk_rva": 0,
+        "first_thunk_rva": 163896,
+        "time_date_stamp": 0,
+        "forwarder_chain": 0,
+        "location": {
+          "offset": 172640,
+          "bytes": 20
+        },
+        "functions": [
+          {
+            "hint": 0,
+            "name": "_TrackMouseEvent",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163896,
+            "thunk_hex": "2acec"
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "name": "GDI32.dll",
+        "name_rva": 175162,
+        "original_first_thunk_rva": 0,
+        "first_thunk_rva": 163904,
+        "time_date_stamp": 0,
+        "forwarder_chain": 0,
+        "location": {
+          "offset": 172660,
+          "bytes": 20
+        },
+        "functions": [
+          {
+            "hint": 0,
+            "name": "LPtoDP",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163904,
+            "thunk_hex": "2abbe"
+          },
+          {
+            "hint": 0,
+            "name": "SetTextColor",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163908,
+            "thunk_hex": "2abae"
+          },
+          {
+            "hint": 0,
+            "name": "TextOutA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163912,
+            "thunk_hex": "2aba2"
+          },
+          {
+            "hint": 0,
+            "name": "CreateFontA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163916,
+            "thunk_hex": "2ab94"
+          },
+          {
+            "hint": 0,
+            "name": "DeleteObject",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163920,
+            "thunk_hex": "2ab74"
+          },
+          {
+            "hint": 0,
+            "name": "CreateDIBSection",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163924,
+            "thunk_hex": "2ab60"
+          },
+          {
+            "hint": 0,
+            "name": "Rectangle",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163928,
+            "thunk_hex": "2abd4"
+          },
+          {
+            "hint": 0,
+            "name": "CreatePen",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163932,
+            "thunk_hex": "2abe0"
+          },
+          {
+            "hint": 0,
+            "name": "CreateSolidBrush",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163936,
+            "thunk_hex": "2abec"
+          },
+          {
+            "hint": 0,
+            "name": "DeleteDC",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163940,
+            "thunk_hex": "2ac00"
+          },
+          {
+            "hint": 0,
+            "name": "CreateCompatibleDC",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163944,
+            "thunk_hex": "2ac0c"
+          },
+          {
+            "hint": 0,
+            "name": "BitBlt",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163948,
+            "thunk_hex": "2ac22"
+          },
+          {
+            "hint": 0,
+            "name": "GetObjectA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163952,
+            "thunk_hex": "2ac2c"
+          },
+          {
+            "hint": 0,
+            "name": "SetBkMode",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163956,
+            "thunk_hex": "2abc8"
+          },
+          {
+            "hint": 0,
+            "name": "SelectObject",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163960,
+            "thunk_hex": "2ab84"
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "name": "IMAGEHLP.dll",
+        "name_rva": 175326,
+        "original_first_thunk_rva": 0,
+        "first_thunk_rva": 163968,
+        "time_date_stamp": 0,
+        "forwarder_chain": 0,
+        "location": {
+          "offset": 172680,
+          "bytes": 20
+        },
+        "functions": [
+          {
+            "hint": 0,
+            "name": "MapAndLoad",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163968,
+            "thunk_hex": "2acd0"
+          },
+          {
+            "hint": 0,
+            "name": "UnMapAndLoad",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 163972,
+            "thunk_hex": "2acc0"
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "name": "USER32.dll",
+        "name_rva": 174932,
+        "original_first_thunk_rva": 0,
+        "first_thunk_rva": 164412,
+        "time_date_stamp": 0,
+        "forwarder_chain": 0,
+        "location": {
+          "offset": 172700,
+          "bytes": 20
+        },
+        "functions": [
+          {
+            "hint": 0,
+            "name": "SetForegroundWindow",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164412,
+            "thunk_hex": "2aa0e"
+          },
+          {
+            "hint": 0,
+            "name": "LoadIconA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164416,
+            "thunk_hex": "2ab48"
+          },
+          {
+            "hint": 0,
+            "name": "RegisterClassExA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164420,
+            "thunk_hex": "2ab34"
+          },
+          {
+            "hint": 0,
+            "name": "CreateWindowExA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164424,
+            "thunk_hex": "2ab22"
+          },
+          {
+            "hint": 0,
+            "name": "UpdateWindow",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164428,
+            "thunk_hex": "2ab12"
+          },
+          {
+            "hint": 0,
+            "name": "PeekMessageA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164432,
+            "thunk_hex": "2ab02"
+          },
+          {
+            "hint": 0,
+            "name": "TranslateMessage",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164436,
+            "thunk_hex": "2aaee"
+          },
+          {
+            "hint": 0,
+            "name": "DispatchMessageA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164440,
+            "thunk_hex": "2aada"
+          },
+          {
+            "hint": 0,
+            "name": "BeginPaint",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164444,
+            "thunk_hex": "2aacc"
+          },
+          {
+            "hint": 0,
+            "name": "EndPaint",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164448,
+            "thunk_hex": "2aac0"
+          },
+          {
+            "hint": 0,
+            "name": "DefWindowProcA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164452,
+            "thunk_hex": "2aaae"
+          },
+          {
+            "hint": 0,
+            "name": "GetClientRect",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164456,
+            "thunk_hex": "2aa9e"
+          },
+          {
+            "hint": 0,
+            "name": "LoadCursorA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164460,
+            "thunk_hex": "2aa90"
+          },
+          {
+            "hint": 0,
+            "name": "SetCursor",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164464,
+            "thunk_hex": "2aa84"
+          },
+          {
+            "hint": 0,
+            "name": "SendMessageA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164468,
+            "thunk_hex": "2aa74"
+          },
+          {
+            "hint": 0,
+            "name": "SetWindowTextA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164472,
+            "thunk_hex": "2aa62"
+          },
+          {
+            "hint": 0,
+            "name": "MessageBeep",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164476,
+            "thunk_hex": "2aa54"
+          },
+          {
+            "hint": 0,
+            "name": "GetWindowRect",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164480,
+            "thunk_hex": "2aa44"
+          },
+          {
+            "hint": 0,
+            "name": "IsWindowVisible",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164484,
+            "thunk_hex": "2aa32"
+          },
+          {
+            "hint": 0,
+            "name": "ShowWindow",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164488,
+            "thunk_hex": "2aa24"
+          },
+          {
+            "hint": 0,
+            "name": "EnumWindows",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164492,
+            "thunk_hex": "2a8f6"
+          },
+          {
+            "hint": 0,
+            "name": "BringWindowToTop",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164496,
+            "thunk_hex": "2a9fa"
+          },
+          {
+            "hint": 0,
+            "name": "AdjustWindowRectEx",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164500,
+            "thunk_hex": "2a9e4"
+          },
+          {
+            "hint": 0,
+            "name": "IsIconic",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164504,
+            "thunk_hex": "2a9d8"
+          },
+          {
+            "hint": 0,
+            "name": "SystemParametersInfoA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164508,
+            "thunk_hex": "2a9c0"
+          },
+          {
+            "hint": 0,
+            "name": "MoveWindow",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164512,
+            "thunk_hex": "2a9b2"
+          },
+          {
+            "hint": 0,
+            "name": "MessageBoxA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164516,
+            "thunk_hex": "2a9a4"
+          },
+          {
+            "hint": 0,
+            "name": "GetDesktopWindow",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164520,
+            "thunk_hex": "2b170"
+          },
+          {
+            "hint": 0,
+            "name": "GetActiveWindow",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164524,
+            "thunk_hex": "2b184"
+          },
+          {
+            "hint": 0,
+            "name": "PostMessageA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164528,
+            "thunk_hex": "2a994"
+          },
+          {
+            "hint": 0,
+            "name": "GetTabbedTextExtentA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164532,
+            "thunk_hex": "2a97c"
+          },
+          {
+            "hint": 0,
+            "name": "GetDC",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164536,
+            "thunk_hex": "2a974"
+          },
+          {
+            "hint": 0,
+            "name": "ReleaseDC",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164540,
+            "thunk_hex": "2a968"
+          },
+          {
+            "hint": 0,
+            "name": "wsprintfA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164544,
+            "thunk_hex": "2a95c"
+          },
+          {
+            "hint": 0,
+            "name": "GetForegroundWindow",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164548,
+            "thunk_hex": "2a946"
+          },
+          {
+            "hint": 0,
+            "name": "GetWindowThreadProcessId",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164552,
+            "thunk_hex": "2a92a"
+          },
+          {
+            "hint": 0,
+            "name": "GetWindowLongA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164556,
+            "thunk_hex": "2a918"
+          },
+          {
+            "hint": 0,
+            "name": "EnumThreadWindows",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164560,
+            "thunk_hex": "2a904"
+          },
+          {
+            "hint": 0,
+            "name": "SendMessageTimeoutA",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164564,
+            "thunk_hex": "2a8e0"
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "name": "WINMM.dll",
+        "name_rva": 175286,
+        "original_first_thunk_rva": 0,
+        "first_thunk_rva": 164572,
+        "time_date_stamp": 0,
+        "forwarder_chain": 0,
+        "location": {
+          "offset": 172720,
+          "bytes": 20
+        },
+        "functions": [
+          {
+            "hint": 0,
+            "name": "timeGetTime",
+            "ordinal": null,
+            "ilt_rva": null,
+            "iat_rva": 164572,
+            "thunk_hex": "2aca8"
+          }
+        ]
+      }
+    ],
+    "delay_imports": [],
+    "imphash": {
+      "algorithm": "pefile",
+      "md5": "8f38712abf9624930e16e4edc993dc57",
+      "reason": null
+    },
+    "coverage": {
+      "status": "complete",
+      "reason": null,
+      "examined_dlls": 7,
+      "imports": 178,
+      "delay_imports": 0
+    },
+    "issues": [],
+    "limitations": [
+      "Rows reproduce the PE import and delay-load directories; they do not establish that an import is bound, forwarded or reachable at runtime.",
+      "Bound import snapshots, the import address table as loaded, and export-forward resolution in another DLL remain unobserved."
+    ]
+  },
+  "confidence": "observed",
+  "authority": "shipped-artifact",
+  "environment": null,
+  "limitations": [
+    "Rows reproduce the PE import and delay-load directories; they do not establish that an import is bound, forwarded or reachable at runtime.",
+    "Bound import snapshots, the import address table as loaded, and export-forward resolution in another DLL remain unobserved."
+  ],
+  "relationship_coverage": null,
+  "locations": [
+    {
+      "kind": "artifact-path",
+      "path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.exe"
+    },
+    {
+      "kind": "file-offset-range",
+      "start": 172600,
+      "end": 172760
+    }
+  ],
+  "evidence_links": []
+}

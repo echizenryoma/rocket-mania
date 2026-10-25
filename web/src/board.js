@@ -1,0 +1,997 @@
+/* Fuse board: grid, flow graph, ignition, burn, gravity, rockets, items */
+(function () {
+  "use strict";
+  const RM = (window.RM = window.RM || {});
+  const U = RM.U;
+  const C = RM.CONFIG;
+
+  const FRAME_COL = [0, 1, 2, 3];
+  const TYPE_ROW = { straight: 0, corner: 1, tee: 2, cross: 3 };
+  const DIRS = [1, 2, 4, 8];
+  const ITEM_SPRITES = {
+    coin1: "coinbronze", coin2: "coinsilver", coin5: "coingold", coin10: "coinplatinum",
+    gem1: "gem01", gem2: "gem02", gem3: "gem03", gem4: "gem04", gem5: "gem05",
+    bomb: "bomb", clock: "clock",
+  };
+  const COIN_SPRITE = { 1: "coinbronze", 2: "coinsilver", 5: "coingold", 10: "coinplatinum" };
+
+  RM.BoardMeta = { FRAME_COL, TYPE_ROW, ITEM_SPRITES, COIN_SPRITE };
+
+  function rotMask(mask, rot) {
+    let m = mask;
+    for (let i = 0; i < rot; i++) {
+      let n = 0;
+      if (m & 1) n |= 2;
+      if (m & 2) n |= 4;
+      if (m & 4) n |= 8;
+      if (m & 8) n |= 1;
+      m = n;
+    }
+    return m;
+  }
+
+  function opposite(d) {
+    if (d === 1) return 4;
+    if (d === 4) return 1;
+    if (d === 2) return 8;
+    return 2;
+  }
+
+  class Board {
+    constructor(game) {
+      this.game = game;
+      this.cols = C.COLS;
+      this.rows = C.ROWS;
+      this.tile = C.TILE;
+      this.grid = [];
+      this.flowDirty = true;
+      this.ready = false;
+      this.igniteTimer = 0;
+      this.connectSoundPlayed = false;
+      this.phase = "idle";
+      this.burn = null;
+      this.pendingRemoval = null;
+      this.settleTimer = 0;
+      this.matches = new Array(this.rows).fill(true);
+      this.rockets = [];
+      this.items = [];
+      this.coinPops = [];
+      this.drag = null;
+      this.hover = null;
+      this.time = 0;
+      this.combo = 0;
+      this.lastLaunchAt = -99;
+      this.spawnTimer = 0;
+      this.dropped = 0;
+      this.dangerTime = 0;
+      this.danger = false;
+      this.levelStats = { fuse: 0, launched: 0, coins: 0, gems: 0, matches: 0, longest: 0, score: 0 };
+      this.torchFlash = new Array(this.rows).fill(0);
+      this.flash = 0;
+      this.frozen = 0;
+      this.resetBoard();
+    }
+
+    resetBoard() {
+      const mode = this.game.mode;
+      this.grid = [];
+      for (let r = 0; r < this.rows; r++) {
+        const row = [];
+        for (let c = 0; c < this.cols; c++) row.push(null);
+        this.grid.push(row);
+      }
+      const startRows = mode === "arcade" ? 3 : this.rows;
+      for (let r = this.rows - startRows; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) this.grid[r][c] = this.makeTile(c, r);
+      }
+      this.matches = new Array(this.rows).fill(true);
+      this.rockets = [];
+      for (let r = 0; r < this.rows; r++) {
+        this.rockets.push({ row: r, level: 1, state: "idle", timer: 0 });
+      }
+      this.coinPops = [];
+      this.drag = null;
+      this.phase = "idle";
+      this.burn = null;
+      this.igniteTimer = 0;
+      this.connectSoundPlayed = false;
+      this.combo = 0;
+      this.spawnTimer = mode === "arcade" ? (C.FALL_INTERVAL[this.game.difficulty] || 1.3) : 0;
+      this.dropped = 0;
+      this.dangerTime = 0;
+      this.danger = false;
+      this.levelStats = { fuse: 0, launched: 0, coins: 0, gems: 0, matches: 0, longest: 0, score: 0 };
+      this.carveSolution(startRows);
+      this.computeFlow();
+    }
+
+    /* ---------- generation ---------- */
+
+    pickType() {
+      return U.weighted([["straight", 30], ["corner", 40], ["tee", 20], ["cross", 10]]);
+    }
+
+    pickItem() {
+      const mode = this.game.mode;
+      if (mode === "strategy") {
+        return Math.random() < 0.13 ? { kind: "match", fizzle: 3 } : null;
+      }
+      // Early levels are sparse; rewards get denser as the player progresses.
+      const level = Math.max(1, this.game.level || 1);
+      const cfg = C.ITEM_DROP;
+      const chance = Math.min(cfg.max, cfg.base + (level - 1) * cfg.step);
+      if (Math.random() >= chance) return null;
+      const weights = C.ITEM_WEIGHTS.filter(([kind]) => kind !== "match");
+      const drop = (kind) => {
+        const i = weights.findIndex((w) => w[0] === kind);
+        if (i >= 0) weights.splice(i, 1);
+      };
+      if (!this.game.modeCfg.coins) ["coin1", "coin2", "coin5", "coin10"].forEach(drop);
+      if (!this.game.modeCfg.clocks) drop("clock");
+      if (!this.game.modeCfg.bombs) drop("bomb");
+      if (!this.game.modeCfg.gems) ["gem1", "gem2", "gem3", "gem4", "gem5"].forEach(drop);
+      const kind = U.weighted(weights);
+      if (kind.startsWith("coin")) return { kind, value: Number(kind.replace("coin", "")) };
+      if (kind.startsWith("gem")) return { kind, value: (Number(kind.replace("gem", "")) - 1) * 125 + 500 };
+      return { kind };
+    }
+
+    makeTile(c, r) {
+      const item = this.pickItem();
+      return {
+        type: this.pickType(), rot: U.randInt(0, 3), item,
+        fallOffset: 0, fallT: 0, fallDur: 0.3, fromRow: r,
+        burn: 0, burnDelay: 0, glow: 0, scale: 1, born: this.time,
+      };
+    }
+
+    tileForMask(mask) {
+      const candidates = [
+        ["straight", 5], ["corner", 3], ["tee", 14], ["cross", 15],
+      ];
+      for (const [type, base] of candidates) {
+        for (let rot = 0; rot < 4; rot++) {
+          if (rotMask(base, rot) === mask) return { type, rot };
+        }
+      }
+      return { type: "cross", rot: 0 };
+    }
+
+    dirBetween(a, b) {
+      if (b.c > a.c) return 2;
+      if (b.c < a.c) return 8;
+      if (b.r > a.r) return 4;
+      return 1;
+    }
+
+    carveSolution(startRows) {
+      const firstRow = this.rows - (startRows || this.rows);
+      const r0 = U.randInt(firstRow, this.rows - 1);
+      const r1 = U.randInt(firstRow, this.rows - 1);
+      const positions = [];
+      if (r1 === r0) {
+        for (let c = 0; c < this.cols; c++) positions.push({ c, r: r0 });
+      } else {
+        const turnCol = U.randInt(1, this.cols - 2);
+        for (let c = 0; c <= turnCol; c++) positions.push({ c, r: r0 });
+        const step = r1 > r0 ? 1 : -1;
+        for (let r = r0 + step; ; r += step) {
+          positions.push({ c: turnCol, r });
+          if (r === r1) break;
+        }
+        for (let c = turnCol + 1; c < this.cols; c++) positions.push({ c, r: r1 });
+      }
+
+      const pathKeys = new Set();
+      const specList = [];
+      for (let i = 0; i < positions.length; i++) {
+        const p = positions[i];
+        const dirs = [];
+        if (i === 0) dirs.push(8);
+        else dirs.push(this.dirBetween(p, positions[i - 1]));
+        if (i === positions.length - 1) dirs.push(2);
+        else dirs.push(this.dirBetween(p, positions[i + 1]));
+        let mask = 0;
+        for (const d of dirs) mask |= d;
+        const spec = this.tileForMask(mask);
+        const t = this.grid[p.r][p.c];
+        if (t) { t.type = spec.type; t.rot = spec.rot; }
+        pathKeys.add(p.c + "," + p.r);
+        specList.push({ c: p.c, r: p.r, type: spec.type, rot: spec.rot });
+      }
+      this.solutionSpec = specList;
+
+      // Break the guaranteed path so the level never starts with a live fuse.
+      const breakable = positions.filter((p) => {
+        const t = this.grid[p.r][p.c];
+        return t && (t.type === "straight" || t.type === "corner");
+      });
+      if (breakable.length) {
+        const b = U.choice(breakable);
+        const t = this.grid[b.r][b.c];
+        t.rot = (t.rot + 1) % 4;
+      }
+
+      // Remove any accidental alternative connection while protecting the
+      // carved path's tile *types* (its rotations always remain a solution).
+      let guard = 0;
+      while (this.computeFlow() && guard++ < 140) {
+        const hot = [];
+        for (let r = 0; r < this.rows; r++) {
+          for (let c = 0; c < this.cols; c++) {
+            const t = this.grid[r][c];
+            if (t && t.flow && !pathKeys.has(c + "," + r)) hot.push({ c, r });
+          }
+        }
+        if (hot.length) {
+          const p = U.choice(hot);
+          const t = this.grid[p.r][p.c];
+          if (t.type === "cross") { t.type = "corner"; t.rot = U.randInt(0, 3); }
+          else t.rot = (t.rot + 1) % 4;
+        } else {
+          const p = U.choice(positions);
+          const t = this.grid[p.r][p.c];
+          if (t) t.rot = (t.rot + 1) % 4;
+        }
+      }
+      this.computeFlow();
+    }
+
+    verifySolution() {
+      if (!this.solutionSpec || !this.solutionSpec.length) return false;
+      const backup = [];
+      for (const s of this.solutionSpec) {
+        const t = this.grid[s.r] && this.grid[s.r][s.c];
+        if (!t) return false;
+        backup.push({ c: s.c, r: s.r, type: t.type, rot: t.rot });
+        t.type = s.type;
+        t.rot = s.rot;
+      }
+      const ok = this.computeFlow();
+      for (const b of backup) {
+        const t = this.grid[b.r][b.c];
+        if (t) { t.type = b.type; t.rot = b.rot; }
+      }
+      this.computeFlow();
+      return ok;
+    }
+
+    ensureNoStartConnection(tries) {
+      for (let outer = 0; outer < 20; outer++) {
+        let n = 0;
+        while (this.computeFlow() && n < 120) {
+          const cell = this.firstHotCell();
+          if (!cell) break;
+          const t = this.grid[cell.r][cell.c];
+          if (!t) break;
+          if (t.type === "cross") {
+            t.type = U.choice(["straight", "corner", "tee"]);
+            t.rot = U.randInt(0, 3);
+          } else {
+            t.rot = (t.rot + 1) % 4;
+          }
+          n++;
+        }
+        if (!this.ready) return;
+        // Extremely dense layouts can keep re-forming a path; reroll completely.
+        for (let r = 0; r < this.rows; r++) {
+          for (let c = 0; c < this.cols; c++) {
+            const t = this.grid[r][c];
+            if (t) { t.type = this.pickType(); t.rot = U.randInt(0, 3); }
+          }
+        }
+      }
+      this.computeFlow();
+    }
+
+    firstHotCell() {
+      let fallback = null;
+      for (let r = this.rows - 1; r >= 0; r--) {
+        for (let c = this.cols - 1; c >= 0; c--) {
+          const t = this.grid[r][c];
+          if (!t) continue;
+          if (t.flow === 3 && t.type !== "cross") return { c, r };
+          if (t.flow === 3 && !fallback) fallback = { c, r };
+        }
+      }
+      if (fallback) return fallback;
+      for (let r = this.rows - 1; r >= 0; r--) {
+        for (let c = this.cols - 1; c >= 0; c--) {
+          const t = this.grid[r][c];
+          if (t && t.flow) return { c, r };
+        }
+      }
+      return null;
+    }
+
+    demoLevel() {
+      // A reliable, visually interesting board for the headless verification
+      // snapshots: one long horizontal fuse with a tee branch and a cross.
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          if (this.grid[r][c]) this.grid[r][c] = this.makeTile(c, r);
+        }
+      }
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const t = this.grid[r][c];
+          if (t) { t.item = null; }
+        }
+      }
+      const row = 4;
+      for (let c = 0; c < this.cols; c++) {
+        const t = this.grid[row][c];
+        if (!t) continue;
+        t.type = "straight"; t.rot = 1; t.item = null;
+        if (c === 2) { t.type = "tee"; t.rot = 0; t.item = { kind: "coin5", value: 5 }; }
+        if (c === 4) { t.type = "cross"; t.rot = 0; t.item = null; }
+      }
+      // Up branch to row 3's rocket.
+      const up = this.grid[3][4];
+      if (up) { up.type = "corner"; up.rot = 1; up.item = { kind: "gem3", value: 750 }; }
+      const upEdge = this.grid[3][5];
+      if (upEdge) { upEdge.type = "straight"; upEdge.rot = 1; upEdge.item = null; }
+      // Down branch from the tee to row 5's rocket.
+      const down = this.grid[5][2];
+      if (down) { down.type = "corner"; down.rot = 0; down.item = { kind: "clock" }; }
+      for (let c = 3; c <= 5; c++) {
+        const t = this.grid[5][c];
+        if (t) { t.type = "straight"; t.rot = 1; t.item = c === 4 ? { kind: "coin10", value: 10 } : null; }
+      }
+      this.phase = "idle"; this.burn = null; this.igniteTimer = 0;
+      this.computeFlow();
+    }
+
+    /* ---------- flow ---------- */
+
+    maskOf(t) {
+      if (!t) return 0;
+      return rotMask(C.TILE_TYPES[t.type].mask, t.rot);
+    }
+
+    cellAt(c, r) {
+      if (c < 0 || c >= this.cols || r < 0 || r >= this.rows) return null;
+      return this.grid[r][c];
+    }
+
+    computeFlow() {
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const t = this.grid[r][c];
+          if (t) t.flow = 0;
+        }
+      }
+      const src = new Uint8Array(this.cols * this.rows);
+      const dst = new Uint8Array(this.cols * this.rows);
+      const dm = new Int16Array(this.cols * this.rows);
+      const dr = new Int16Array(this.cols * this.rows);
+      const q = [];
+      for (let r = 0; r < this.rows; r++) {
+        if (!this.matches[r]) continue;
+        if (this.game.mode === "strategy" && this.game.matchCount <= 0) continue;
+        const t = this.grid[r][0];
+        if (t && (this.maskOf(t) & 8)) { src[r * this.cols] = 1; q.push([0, r]); }
+      }
+      this.flood(q, src, dm);
+      q.length = 0;
+      for (let r = 0; r < this.rows; r++) {
+        const rk = this.rockets[r];
+        if (!rk || rk.state !== "idle") continue;
+        const t = this.grid[r][this.cols - 1];
+        if (t && (this.maskOf(t) & 2)) { dst[r * this.cols + this.cols - 1] = 1; q.push([this.cols - 1, r]); }
+      }
+      this.flood(q, dst, dr);
+      let anyHot = false;
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const t = this.grid[r][c];
+          if (!t) continue;
+          const i = r * this.cols + c;
+          t.flow = (src[i] ? 1 : 0) | (dst[i] ? 2 : 0);
+          t.dMatch = dm[i];
+          t.dRocket = dr[i];
+          if (t.flow === 3) anyHot = true;
+        }
+      }
+      this.ready = anyHot;
+      this.flowDirty = false;
+      return anyHot;
+    }
+
+    flood(queue, visited, dist) {
+      const idx = (c, r) => r * this.cols + c;
+      let head = 0;
+      while (head < queue.length) {
+        const [c, r] = queue[head++];
+        const t = this.grid[r][c];
+        if (!t) continue;
+        const from = dist ? idx(c, r) : 0;
+        const m = this.maskOf(t);
+        for (const d of DIRS) {
+          if (!(m & d)) continue;
+          const nc = c + (d === 2 ? 1 : d === 8 ? -1 : 0);
+          const nr = r + (d === 4 ? 1 : d === 1 ? -1 : 0);
+          if (nc < 0 || nc >= this.cols || nr < 0 || nr >= this.rows) continue;
+          const nt = this.grid[nr][nc];
+          if (!nt) continue;
+          if (!(this.maskOf(nt) & opposite(d))) continue;
+          const i = idx(nc, nr);
+          if (visited[i]) continue;
+          visited[i] = 1;
+          if (dist) dist[i] = dist[from] + 1;
+          queue.push([nc, nr]);
+        }
+      }
+    }
+
+    componentFrom(c, r) {
+      const seen = new Set();
+      const stack = [[c, r]];
+      const key = (x, y) => x + "," + y;
+      seen.add(key(c, r));
+      while (stack.length) {
+        const [x, y] = stack.pop();
+        const t = this.grid[y][x];
+        if (!t) continue;
+        const m = this.maskOf(t);
+        for (const d of DIRS) {
+          if (!(m & d)) continue;
+          const nx = x + (d === 2 ? 1 : d === 8 ? -1 : 0);
+          const ny = y + (d === 4 ? 1 : d === 1 ? -1 : 0);
+          if (nx < 0 || nx >= this.cols || ny < 0 || ny >= this.rows) continue;
+          const nt = this.grid[ny][nx];
+          if (!nt) continue;
+          if (!(this.maskOf(nt) & opposite(d))) continue;
+          const k = key(nx, ny);
+          if (seen.has(k)) continue;
+          seen.add(k);
+          stack.push([nx, ny]);
+        }
+      }
+      return seen;
+    }
+
+    /* ---------- interaction ---------- */
+
+    cellFromPoint(x, y) {
+      const gx = x - C.GRID.x, gy = y - C.GRID.y;
+      if (gx < 0 || gy < 0 || gx >= this.cols * this.tile || gy >= this.rows * this.tile) return null;
+      return { c: Math.floor(gx / this.tile), r: Math.floor(gy / this.tile) };
+    }
+
+    overDropZone(x, y) {
+      return x >= C.GRID.x && x <= C.GRID.x + this.cols * this.tile && y >= 24 && y < C.GRID.y;
+    }
+
+    canInteract() {
+      return this.game.state === "playing" && !this.game.paused &&
+        (this.phase === "idle" || this.phase === "igniting") && !this.game.levelComplete;
+    }
+
+    rotate(c, r, dir) {
+      if (!this.canInteract()) return false;
+      const t = this.cellAt(c, r);
+      if (!t) return false;
+      t.rot = (t.rot + (dir < 0 ? 3 : 1)) % 4;
+      t.glow = 1;
+      this.flowDirty = true;
+      this.computeFlow();
+      const x = C.GRID.x + c * this.tile + this.tile / 2;
+      const y = C.GRID.y + r * this.tile + this.tile / 2;
+      this.game.fx.spark(x, y, "#ffd24a", 4, 70, { gravity: 60 });
+      this.game.sfx("rotate", { volume: 0.55, rate: U.rand(0.94, 1.08) });
+      if (this.ready) this.game.hintOnce("fuseReady");
+      return true;
+    }
+
+    beginDrag(c, r, x, y) {
+      if (!this.canInteract() || !this.game.modeCfg.drag) return false;
+      const t = this.cellAt(c, r);
+      if (!t) return false;
+      this.drag = { from: { c, r }, to: { c, r }, x, y, moved: false, tile: t };
+      return true;
+    }
+
+    updateDrag(x, y) {
+      if (!this.drag) return;
+      this.drag.x = x; this.drag.y = y;
+      const cell = this.cellFromPoint(x, y);
+      this.drag.to = cell || null;
+      if (Math.abs(x - (C.GRID.x + this.drag.from.c * this.tile + 21)) > 6 ||
+          Math.abs(y - (C.GRID.y + this.drag.from.r * this.tile + 21)) > 6) {
+        this.drag.moved = true;
+      }
+    }
+
+    endDrag() {
+      if (!this.drag) return false;
+      const d = this.drag;
+      this.drag = null;
+      if (!d.moved || !d.to || d.to.c === d.from.c) return false;
+      const t = this.grid[d.from.r][d.from.c];
+      if (!t) return false;
+      const targetHeight = this.columnHeight(d.to.c);
+      if (targetHeight >= this.rows) return false;
+      // The dragged tile lands on top of the target stack, so taller columns
+      // move it upward; only a completely full column is invalid.
+      this.grid[d.from.r][d.from.c] = null;
+      const destRow = this.rows - 1 - targetHeight;
+      this.grid[destRow][d.to.c] = t;
+      t.fallOffset = this.tile * 0.6;
+      t.fallStart = t.fallOffset;
+      t.fallT = 0;
+      t.fallDur = 0.18;
+      this.applyGravity(false);
+      this.computeFlow();
+      this.game.sfx("bump", { volume: 0.5 });
+      const hx = C.GRID.x + d.to.c * this.tile + 21;
+      const hy = C.GRID.y + destRow * this.tile + 21;
+      this.game.fx.spark(hx, hy, "#ffd24a", 5, 70, { gravity: 50 });
+      return true;
+    }
+
+    columnHeight(c) {
+      let h = 0;
+      for (let r = this.rows - 1; r >= 0; r--) {
+        if (this.grid[r][c]) h++;
+        else break;
+      }
+      return h;
+    }
+
+    /* ---------- update ---------- */
+
+    update(dt) {
+      this.time += dt;
+      for (let r = 0; r < this.rows; r++) {
+        if (this.torchFlash[r] > 0) this.torchFlash[r] -= dt;
+      }
+      if (this.game.state !== "playing") return;
+      this.updateFalls(dt);
+      this.updateCoinPops(dt);
+      for (let r = 0; r < this.rockets.length; r++) {
+        const rk = this.rockets[r];
+        if (rk.state === "launching") {
+          rk.timer -= dt;
+          if (rk.timer <= 0) { rk.state = "idle"; }
+        }
+      }
+      if (this.phase === "burning") {
+        this.updateBurn(dt);
+        return;
+      }
+      if (this.phase === "settling") {
+        this.settleTimer -= dt;
+        if (this.settleTimer <= 0) this.afterSettle();
+        return;
+      }
+      if (this.phase === "launching") return;
+
+      if (this.game.modeCfg.falling) this.updateArcade(dt);
+
+      if (this.flowDirty) this.computeFlow();
+      if (this.ready) {
+        // The glow/connection sound belongs to the moment the circuit closes,
+        // not to the end of the burn.
+        if (!this.connectSoundPlayed) {
+          this.connectSoundPlayed = true;
+          this.game.sfx("tube", { volume: 0.55 });
+        }
+        if (this.igniteTimer <= 0) this.igniteTimer = C.BURN_GRACE;
+        this.igniteTimer -= dt;
+        this.phase = "igniting";
+        if (this.igniteTimer <= 0) this.launch();
+      } else {
+        this.igniteTimer = 0;
+        this.connectSoundPlayed = false;
+        this.phase = "idle";
+      }
+      if (this.game.mode === "classic" && this.game.timeLeft < 20 && !this.game.dangerPlayed) {
+        this.game.dangerPlayed = true;
+        this.game.sfx("danger", { volume: 0.7 });
+      }
+    }
+
+    updateFalls(dt) {
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const t = this.grid[r][c];
+          if (!t || t.fallOffset <= 0) continue;
+          t.fallT += dt;
+          const k = Math.min(1, t.fallT / Math.max(0.01, t.fallDur));
+          const start = t.fallStart || t.fallOffset;
+          t.fallOffset = Math.max(0, start * (1 - U.easeOutCubic(k)));
+          if (k >= 1) t.fallOffset = 0;
+        }
+      }
+    }
+
+    updateCoinPops(dt) {
+      for (let i = this.coinPops.length - 1; i >= 0; i--) {
+        const c = this.coinPops[i];
+        c.t += dt;
+        if (c.t < 0) continue;
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        c.vy += 60 * dt;
+        c.rot += c.spin * dt;
+        if (c.t >= c.dur) this.coinPops.splice(i, 1);
+      }
+    }
+
+    updateArcade(dt) {
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0) {
+        this.spawnTimer = C.FALL_INTERVAL[this.game.difficulty] || 1.3;
+        this.dropTile();
+        this.dropped++;
+      }
+      let anyFull = false;
+      for (let c = 0; c < this.cols; c++) {
+        if (this.grid[0][c]) anyFull = true;
+      }
+      if (anyFull) {
+        if (!this.danger) {
+          this.danger = true;
+          this.dangerTime = 5.5;
+          this.game.sfx("danger", { volume: 0.8 });
+          this.game.toastKey("danger", "warn");
+        }
+        this.dangerTime -= dt;
+        if (this.dangerTime <= 0) {
+          this.game.gameOver("boardFull");
+        }
+      } else {
+        this.danger = false;
+        this.dangerTime = 0;
+      }
+    }
+
+    dropTile(column) {
+      const cols = U.shuffle([...Array(this.cols).keys()]);
+      const order = column != null ? [column] : cols;
+      for (const c of order) {
+        let target = -1;
+        for (let r = this.rows - 1; r >= 0; r--) {
+          if (!this.grid[r][c]) { target = r; break; }
+        }
+        if (target < 0) continue;
+        const t = this.makeTile(c, target);
+        t.fallOffset = (target + 1) * this.tile;
+        t.fallStart = t.fallOffset;
+        t.fallT = 0;
+        t.fallDur = 0.35;
+        this.grid[target][c] = t;
+        this.flowDirty = true;
+        return true;
+      }
+      return false;
+    }
+
+    dropRow() {
+      if (!this.game.modeCfg.falling || !this.canInteract()) return;
+      let n = 0;
+      for (let c = 0; c < this.cols; c++) {
+        if (this.dropTile(c)) n++;
+      }
+      if (n) {
+        this.spawnTimer = Math.max(this.spawnTimer, 0.9);
+        this.game.sfx("bump", { volume: 0.6 });
+      }
+    }
+
+    /* ---------- launch & burn ---------- */
+
+    launch() {
+      if (this.phase === "burning" || this.phase === "settling" || this.phase === "launching") return;
+      const launched = [];
+      const burnSet = new Set();
+      const key = (c, r) => c + "," + r;
+      for (let r = 0; r < this.rows; r++) {
+        const rk = this.rockets[r];
+        if (!rk || rk.state !== "idle") continue;
+        const t = this.grid[r][this.cols - 1];
+        if (!t || !(this.maskOf(t) & 2)) continue;
+        if (!(t.flow & 1)) continue;
+        launched.push(rk);
+        const comp = this.componentFrom(this.cols - 1, r);
+        for (const k of comp) burnSet.add(k);
+      }
+      if (!launched.length) { this.phase = "idle"; this.igniteTimer = 0; return; }
+
+      this.phase = "burning";
+      this.connectSoundPlayed = false;
+      this.combo = (this.time - this.lastLaunchAt < 7) ? this.combo + 1 : 1;
+      if (this.combo > 1) this.game.sfx("ting", { volume: 0.5, rate: 1 + this.combo * 0.06 });
+      const coinItems = [];
+      let coinCount = 0;
+      let gemPoints = 0;
+      let freeze = 0;
+      let matchGain = 0;
+      const bombs = [];
+      const dist = this.burnDistances(burnSet);
+      let maxDelay = 0;
+      for (const k of burnSet) {
+        const [c, r] = k.split(",").map(Number);
+        const t = this.grid[r][c];
+        if (!t) continue;
+        const d = dist.get(k) || 0;
+        t.burnDelay = 0.12 + d * 0.07;
+        t.burn = 0.001;
+        t.contactDone = false;
+        maxDelay = Math.max(maxDelay, t.burnDelay);
+        if (t.item) {
+          const item = t.item;
+          if (item.kind === "bomb") {
+            bombs.push({ c, r });
+            t.contactKind = "bomb";
+          } else if (item.kind === "clock") {
+            freeze += 8;
+            t.contactKind = "clock";
+          } else if (item.kind === "match") {
+            matchGain++;
+            t.contactKind = "match";
+          } else if (item.kind.startsWith("gem")) {
+            const n = Number(item.kind.slice(3));
+            const pts = Math.min(1000, 500 + (n - 1) * 125);
+            gemPoints += pts;
+            t.contactKind = "gem";
+            t.contactValue = pts;
+            t.contactFrame = n;
+          } else if (item.kind.startsWith("coin")) {
+            coinCount++;
+            coinItems.push({ value: item.value || 1 });
+            t.contactKind = "coin";
+            t.contactValue = item.value || 1;
+          }
+        }
+      }
+
+      // Bombs blast neighbours (and destroy their items) when the flame reaches
+      // them. Their blast bubbles burn slightly later, never before the bomb.
+      const destroyed = new Set();
+      for (const b of bombs) {
+        const bt = this.grid[b.r][b.c];
+        if (!bt) continue;
+        bt.contactKind = "bomb";
+        const nd = bt.burnDelay + 0.12;
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            const c = b.c + dc, r = b.r + dr;
+            if (c < 0 || c >= this.cols || r < 0 || r >= this.rows) continue;
+            const t = this.grid[r][c];
+            if (!t) continue;
+            const k = c + "," + r;
+            if (!burnSet.has(k)) {
+              burnSet.add(k);
+              t.burnDelay = nd;
+              t.burn = 0.001;
+              t.contactDone = false;
+              t.contactKind = null;
+              destroyed.add(k);
+            } else if (t.burnDelay > nd + 0.25) {
+              t.burnDelay = Math.max(0.12, nd);
+            }
+            t.item = null;
+            maxDelay = Math.max(maxDelay, t.burnDelay);
+          }
+        }
+      }
+
+      const n = launched.length;
+      const diff = this.game.diff.mult;
+      let fusePoints = Math.round(burnSet.size * 5 * diff);
+      let rocketPoints = 0;
+      gemPoints = Math.round(gemPoints * diff);
+      for (const rk of launched) {
+        const lvl = Math.min(10, rk.level || 1);
+        rocketPoints += 100 * lvl;
+        rk.state = "launching";
+        rk.timer = 1.15;
+        const sprite = this.game.assets.get("rocket" + (lvl < 10 ? ("0" + lvl).slice(-2) : "10"));
+        const x = C.ROCKET_X + 52;
+        const y = C.GRID.y + rk.row * this.tile + 10;
+        this.game.fx.launchRocket(x, y, 76, sprite, -1.15, () => {
+          this.game.fx.firework(C.ROCKET_X + 70 + U.rand(-20, 20), U.rand(80, 190), 1.1, Math.random() < 0.5);
+          this.game.sfx("firework" + U.randInt(1, 6), { volume: 0.6, rate: U.rand(0.9, 1.1) });
+          this.game.sfx("crowd" + U.randInt(1, 3), { volume: 0.35 });
+        });
+        this.game.sfx("launch", { volume: 0.7, rate: U.rand(0.92, 1.08) });
+        this.game.fx.floating(C.ROCKET_X + 52, y + 20, "x" + (rk.level || 1), "#ffd24a", 15, 0.1);
+      }
+      rocketPoints = Math.round(rocketPoints * diff);
+      const coinMult = coinCount > 0 ? Math.min(6, coinCount) : 1;
+      const multiBonus = Math.round((C.MULTI_BONUS[n] || 0) * diff);
+      const comboBonus = this.combo > 1 ? Math.round(2000 * diff) : 0;
+      const gained = Math.round((fusePoints + rocketPoints + comboBonus) * coinMult) + multiBonus + gemPoints;
+      this.game.addScore(gained);
+      this.game.addCoins(coinItems.reduce((a, b) => a + b.value, 0));
+      if (freeze) this.game.addFreeze(freeze);
+      if (matchGain) this.game.addMatches(matchGain);
+      this.game.onLaunch({
+        rockets: n, fuse: burnSet.size, gained, coinCount, gemPoints,
+        combo: this.combo, rows: launched.map((r) => r.row),
+      });
+      this.levelStats.fuse += burnSet.size;
+      this.levelStats.launched += n;
+      this.levelStats.coins += coinCount;
+      this.levelStats.gems += gemPoints;
+      this.levelStats.matches += matchGain;
+      this.levelStats.longest = Math.max(this.levelStats.longest, burnSet.size);
+      this.levelStats.score += gained;
+      this.lastLaunchAt = this.time;
+
+      for (const rk of launched) this.torchFlash[rk.row] = 1.2;
+
+      if (n >= 2) {
+        this.game.sfx("crowd" + U.randInt(1, 3), { volume: 0.45 });
+        if (this.game.modeCfg.coins) this.awardBonusCoins(n);
+      }
+      if (n >= 5) {
+        this.game.fx.floating(C.W / 2, 150, RM.I18N.t("multiLaunch", { n }), "#ffd24a", 26, 0.2);
+        this.game.fx.shake(4, 0.4);
+      }
+      if (this.combo > 1) {
+        this.game.fx.floating(C.W / 2, 200, RM.I18N.t("combo", { n: this.combo }), "#7ef0b0", 22, 0.1);
+      }
+
+      this.burn = {
+        set: burnSet, t: 0, dur: maxDelay + 0.42, done: false,
+        destroyed, launched: n,
+      };
+      this.game.sfx("fuse", { volume: 0.55 });
+      this.phase = "burning";
+    }
+
+    updateBurn(dt) {
+      const b = this.burn;
+      if (!b) { this.phase = "idle"; return; }
+      b.t += dt;
+      let all = true;
+      for (const k of b.set) {
+        const [c, r] = k.split(",").map(Number);
+        const t = this.grid[r][c];
+        if (!t) continue;
+        if (b.t > t.burnDelay) {
+          if (!t.contactDone) {
+            t.contactDone = true;
+            this.contactItem(t, c, r);
+          }
+          t.burn = Math.min(1, (b.t - t.burnDelay) / 0.32);
+          this.game.fx.smoke(C.GRID.x + c * this.tile + 21, C.GRID.y + r * this.tile + 21, "rgba(255,190,90,.25)", 1);
+        }
+        if (t.burn < 1) all = false;
+      }
+      if (b.t >= b.dur && all) {
+        this.finishBurn();
+      }
+    }
+
+    finishBurn() {
+      const b = this.burn;
+      if (!b) return;
+      for (const k of b.set) {
+        const [c, r] = k.split(",").map(Number);
+        const t = this.grid[r][c];
+        if (t) {
+          this.game.fx.spark(C.GRID.x + c * this.tile + 21, C.GRID.y + r * this.tile + 21, "#ffb347", 4, 90, { gravity: 140 });
+          this.grid[r][c] = null;
+        }
+      }
+      this.burn = null;
+      this.applyGravity(this.game.mode !== "arcade");
+      this.computeFlow();
+      this.phase = "settling";
+      this.settleTimer = 0.62;
+    }
+
+    applyGravity(fill) {
+      const shouldFill = fill !== false;
+      let kept = 0;
+      for (let c = 0; c < this.cols; c++) {
+        const stack = [];
+        for (let r = this.rows - 1; r >= 0; r--) {
+          if (this.grid[r][c]) stack.push({ t: this.grid[r][c], r });
+          this.grid[r][c] = null;
+        }
+        kept += stack.length;
+        let dst = this.rows - 1;
+        for (const s of stack) {
+          const t = s.t;
+          this.grid[dst][c] = t;
+          const dist = (dst - s.r) * this.tile;
+          if (dist > 0) {
+            t.fallOffset = dist;
+            t.fallStart = dist;
+            t.fallT = 0;
+            t.fallDur = 0.28 + dist / 900;
+          } else {
+            t.fallOffset = 0;
+          }
+          dst--;
+        }
+        let above = 1;
+        while (shouldFill && dst >= 0) {
+          const t = this.makeTile(c, dst);
+          t.fallOffset = above * this.tile;
+          t.fallStart = t.fallOffset;
+          t.fallT = 0;
+          t.fallDur = 0.25;
+          this.grid[dst][c] = t;
+          above++;
+          dst--;
+        }
+      }
+      // A "full refill" means every surviving tile is gone; only then is it
+      // safe to carve a fresh guaranteed route without rotating tiles the
+      // player already placed.
+      this.fullRefill = shouldFill && kept === 0;
+    }
+
+    afterSettle() {
+      this.phase = "idle";
+      this.flowDirty = true;
+      this.computeFlow();
+      if (this.game.modeCfg.falling) this.spawnTimer = Math.max(0.35, this.spawnTimer * 0.9);
+      if (this.game.levelComplete) return;
+      // After a full-grid refill, guarantee a fresh solvable layout so play can
+      // never soft-lock. Arcade is an open stack and is handled by dropping tiles.
+      // Only a full refill (the whole board was consumed) may be re-carved.
+      // Otherwise every surviving tile keeps the rotation the player set.
+      if (!this.ready && this.game.mode !== "arcade" && this.fullRefill) {
+        this.carveSolution(this.rows);
+        this.computeFlow();
+      }
+      if (this.ready) {
+        // Automatic cascade / combo: the falling tiles formed a new fuse.
+        this.igniteTimer = 0.28;
+        this.phase = "igniting";
+      } else {
+        this.combo = 0;
+      }
+    }
+
+    awardBonusCoins(n) {
+      // Multi-rocket launches award their coin shower immediately. The coins
+      // only pop visually; there is no manual pickup and nothing falls into
+      // the grid where it could be mistaken for a fuse item.
+      const count = Math.min(8, n + 1);
+      let total = 0;
+      let best = 1;
+      for (let i = 0; i < count; i++) {
+        const value = U.weighted([[1, 55], [2, 25], [5, 15], [10, 5]]);
+        total += value;
+        if (value > best) best = value;
+        this.coinPops.push({
+          x: C.GRID.x + U.rand(28, this.cols * this.tile - 28),
+          y: C.GRID.y + U.rand(30, this.rows * this.tile - 60),
+          vx: U.rand(-26, 26), vy: U.rand(-130, -70),
+          t: -i * 0.055, dur: 0.95, value,
+          rot: U.rand(0, 6.28), spin: U.rand(-6, 6),
+        });
+      }
+      this.game.addCoins(total);
+      this.game.addScore(total * 50);
+      this.game.fx.floating(C.GRID.x + this.cols * this.tile - 24, C.GRID.y + 26,
+        "+" + total, "#ffe27a", 16, 0.05);
+      this.game.sfx(best >= 5 ? "coin5" : best >= 2 ? "coin2" : "coin1", { volume: 0.6 });
+    }
+
+
+    // Drawing hooks used by the HUD/screens
+    getRocketLevels() { return this.rockets.map((r) => r.level); }
+    setRocketLevels(levels) {
+      for (let i = 0; i < this.rockets.length; i++) {
+        this.rockets[i].level = Math.max(1, Math.min(10, levels[i] || 1));
+      }
+    }
+    countTiles() {
+      let n = 0;
+      for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) if (this.grid[r][c]) n++;
+      return n;
+    }
+  }
+
+  RM.Board = Board;
+})();

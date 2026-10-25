@@ -1,0 +1,186 @@
+/* Rocket Mania! Deluxe — Web Edition · configuration and static data */
+(function () {
+  "use strict";
+  const RM = (window.RM = window.RM || {});
+
+  const W = 640;
+  const H = 480;
+  const TILE = 42;
+  const COLS = 6;
+  const ROWS = 9;
+
+  RM.CONFIG = {
+    W, H, TILE, COLS, ROWS,
+    VERSION: "1.0.0",
+    GAME_ID: "atb_rocket_mania",
+    STORAGE_PREFIX: "atb_rocket_mania_",
+    SIDEBAR_W: 128,
+    GRID: { x: 240, y: 62, cols: COLS, rows: ROWS, tile: TILE },
+    POLE_L: { x: 176, y: 30, w: 63, h: 441 },
+    POLE_R: { x: 492, y: 30, w: 63, h: 441 },
+    ROCKET_X: 505,
+    ROCKET_W: 100,
+    MATCH_X: 204,
+    TIMER: { x: 240, y: 16, w: 252, h: 40 },
+    JAR: { x: 138, y: 384, w: 58, h: 68 },
+    BURN_GRACE: 0.45,
+    TILE_TYPES: {
+      straight: { row: 0, mask: 5 },   // N | S
+      corner:   { row: 1, mask: 3 },   // N | E
+      tee:      { row: 2, mask: 14 },  // E | S | W
+      cross:    { row: 3, mask: 15 },
+    },
+    DIR: { N: 1, E: 2, S: 4, W: 8 },
+    OPPOSITE: { 1: 4, 2: 8, 4: 1, 8: 2 },
+    DX: { 1: 0, 2: 1, 4: 0, 8: -1 },
+    DY: { 1: -1, 2: 0, 4: 1, 8: 0 },
+    COLORS: {
+      ink: "#2c1a0e",
+      cream: "#f6e7c1",
+      orange: "#f6a021",
+      gold: "#ffd24a",
+      red: "#b3271b",
+      green: "#3fbf6a",
+      teal: "#1f5d4f",
+      sky: "#10233b",
+      fuseWhite: "#f3efe2",
+      fuseGreen: "#4ee36b",
+      fuseOrange: "#ff9a2e",
+      fuseRed: "#f43b2e",
+    },
+    RANKS: [
+      { t: 0, key: "rankNovice" },
+      { t: 5000, key: "rankJunior" },
+      { t: 15000, key: "rankApprentice" },
+      { t: 40000, key: "rankAssistant" },
+      { t: 90000, key: "rankCrowd" },
+      { t: 180000, key: "rankPerformer" },
+      { t: 320000, key: "rankPyro" },
+      { t: 520000, key: "rankFire" },
+      { t: 800000, key: "rankElements" },
+      { t: 1200000, key: "rankSage" },
+      { t: 1800000, key: "rankDragon" },
+    ],
+    MODES: {
+      classic: {
+        key: "classic", nameKey: "modeClassic", baseTarget: 12, targetStep: 4,
+        timer: true, coins: true, bombs: true, clocks: true, gems: true,
+        matches: true, drag: false, falling: false,
+      },
+      arcade: {
+        key: "arcade", nameKey: "modeArcade", baseTarget: 12, targetStep: 3,
+        timer: false, coins: true, bombs: true, clocks: false, gems: true,
+        matches: true, drag: true, falling: true,
+      },
+      strategy: {
+        key: "strategy", nameKey: "modeStrategy", baseTarget: 0, targetStep: 0,
+        timer: false, coins: false, bombs: false, clocks: false, gems: false,
+        matches: false, drag: false, falling: false, startMatches: 10,
+      },
+    },
+    DIFFICULTY: {
+      easy: { key: "easy", mult: 1, timer: 130, labelKey: "diffEasy" },
+      medium: { key: "medium", mult: 1.5, timer: 112, labelKey: "diffMedium" },
+      hard: { key: "hard", mult: 2, timer: 95, labelKey: "diffHard" },
+    },
+    MULTI_BONUS: { 5: 1000, 6: 2500, 7: 10000, 8: 25000, 9: 100000 },
+    COIN_VALUES: [1, 2, 5, 10],
+    ITEM_WEIGHTS: [
+      ["coin1", 24], ["coin2", 14], ["coin5", 7], ["coin10", 3],
+      ["gem1", 6], ["gem2", 5], ["gem3", 4], ["gem4", 3], ["gem5", 2],
+      ["bomb", 8], ["clock", 8], ["match", 6],
+    ],
+    // Reward density grows with level progress: level 1 is deliberately sparse,
+    // then each level adds more item tiles until the cap.
+    ITEM_DROP: { base: 0.08, step: 0.028, max: 0.32 },
+    FALL_INTERVAL: { easy: 1.65, medium: 1.3, hard: 1.0 },
+    SEED_SCORES: {
+      classic: [
+        ["Ryoma", 186420, 9], ["Alien", 121000, 7], ["Lexi", 84250, 6],
+        ["brennX", 51000, 5], ["BlueSky", 27500, 4],
+      ],
+      arcade: [
+        ["Tuco", 154300, 8], ["FaereMoon", 97300, 6], ["Tysen4", 66000, 5],
+        ["Syrinx", 31200, 4], ["Ryoma", 12800, 3],
+      ],
+      strategy: [
+        ["BlueSky", 222500, 1], ["Lexi", 165800, 1], ["Alien", 112400, 1],
+        ["Tuco", 74200, 1], ["Syrinx", 38800, 1],
+      ],
+    },
+    // Native sound mapping (1:1 with source filenames, sanitized).
+    SOUND_MAP: {
+      rotate: "block_rotating_03",
+      fuse: "fuse_burning_01",
+      fuseShort: "fuse_burning_01d_short",
+      launch: "rocket_launch_woosh_03b",
+      firework1: "firework_explosion_01",
+      firework2: "firework_explosion_03",
+      firework3: "firework_explosion_04",
+      firework4: "firework_explosion_05",
+      firework5: "firework_explosion_06",
+      firework6: "firework_explosion_07",
+      bomb: "explosion_01",
+      coin1: "ching_01",
+      coin2: "ching_02",
+      coin5: "ching_05",
+      coin10: "coin_leaving_treasure_chest_05",
+      gem: "gem_picked_up",
+      gem1: "gem_picked_up_shift_1",
+      gem2: "gem_picked_up_shift_2",
+      gem3: "gem_picked_up_shift_3",
+      gem4: "gem_picked_up_shift_4",
+      click: "ui_little_beep_05b",
+      hint: "hint_popup_01",
+      lantern: "lantern_01",
+      danger: "timer_danger_06",
+      upgrade: "magic_rocket_upgraded_02",
+      upgrade2: "magic_rocket_upgraded_03",
+      crowd1: "crowd_applause_01",
+      crowd2: "crowd_applause_02",
+      crowd3: "crowd_applause_04",
+      ooh1: "crowd_oohs_05",
+      ooh2: "crowd_oohs_11",
+      match1: "ba_ding_01b",
+      match2: "ba_ding_03b",
+      match3: "ba_ding_05b",
+      ting: "ting_02b",
+      ting2: "ting_02b_shift_2",
+      ting4: "ting_02b_shift_4",
+      ting6: "ting_02b_shift_6",
+      ting8: "ting_02b_shift_8",
+      tube: "tube_glow_01",
+      bump: "tubebump",
+      sting1: "tubetricks_sting_one_v01",
+      sting2: "tubetricks_sting_two_v01",
+      dragon: "dragon_breathing_fire_05",
+      tinkle: "magic_tinkeling_sound_with_ping_01b",
+      ice: "ot_new_ice_cubes_01b",
+    },
+    MUSIC: {
+      menu: "music/bgm_menu.ogg",
+      game: "music/bgm_game.ogg",
+      levelup: "music/bgm_levelup.ogg",
+      gameover: "music/bgm_gameover.ogg",
+    },
+    // Ordered sprite manifest used by AssetManager (paths under assets/images).
+    IMAGES: [
+      "nightsky", "daysky", "selectback", "RankBackground", "halloffame03", "column",
+      "tile2", "ground", "city", "poleleft", "poleright", "dialog", "darkbutton",
+      "checkboxes", "slidertrack", "sliderthumb", "editbox", "wire", "jar", "sun",
+      "body", "headrotate1", "headrotate2", "talkinghead", "talkingheadmouths",
+      "shadow", "rocketx", "rocket01", "rocket02", "rocket03", "rocket04", "rocket05",
+      "rocket06", "rocket07", "rocket08", "rocket09", "rocket10", "rocket-glow_glow",
+      "match-glow_glow", "matchflame", "explosion-strip_glow", "fireworksnova1_glow",
+      "fireworksrotate1_glow", "sparkle_glow", "dust_glow", "rankstrip",
+      "lanternon", "lanterndim", "lanternoff", "lanternfrozen",
+      "highlight", "highlightwarning", "highlightdanger", "hintonpiece", "greenbox",
+      "bomb", "clock", "gem01", "gem02", "gem03", "gem04", "gem05",
+      "coinbronze", "coinsilver", "coingold", "coinplatinum", "coinglow",
+      "chest0", "chest1", "chest2", "chest3", "chest4", "multi", "torch",
+      "pipes_white", "pipes_green", "pipes_orange", "pipes_red", "pipes_gold",
+      "pipes_shadow", "outofhole01", "outofhole02", "outofhole03", "outofhole04",
+      "outofhole05", "outofhole06",
+    ],
+  };
+})();

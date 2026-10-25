@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#10231f">
+  <meta name="description" content="Rocket Mania! Deluxe — a fan-made HTML5 Canvas tribute. Rotate the fuse tiles, light the match and launch the rockets.">
+  <title>Rocket Mania! Deluxe · Web Edition</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2310231f'/%3E%3Cpath d='M16 4l6 10h-4v7h-4v-7H10z' fill='%23ffd24a'/%3E%3Cpath d='M13 23h6l-3 6z' fill='%23f6a021'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css?v=10">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar" id="topbar">
+      <button id="brand" class="brand" type="button" aria-label="Rocket Mania — about">
+        <span class="brand-rocket" aria-hidden="true">🚀</span>
+        <span class="brand-text">
+          <strong>ROCKET MANIA!</strong>
+          <small data-i18n="appSubtitle">Deluxe · Web Edition</small>
+        </span>
+      </button>
+      <div class="topbar-spacer"></div>
+      <div class="topbar-controls">
+        <select id="langSelect" class="chip-select" aria-label="Language"></select>
+        <button id="btnSound" class="icon-btn" type="button" title="Sound">🔊</button>
+        <button id="btnHelp" class="icon-btn" type="button" title="How to Play">?</button>
+        <button id="btnSettings" class="icon-btn" type="button" title="Settings">⚙</button>
+        <button id="btnFullscreen" class="icon-btn" type="button" title="Fullscreen">⛶</button>
+      </div>
+      <a id="brandBadge" class="brand-badge" href="https://fun.aitobox.com" target="_blank" rel="noopener noreferrer">fun.aitobox.com</a>
+    </header>
+
+    <main class="stage" id="stage">
+      <div class="frame" id="frame">
+        <canvas id="game" width="1280" height="960" aria-label="Rocket Mania game board"></canvas>
+        <div id="rotateHint" class="rotate-hint" hidden>↻ <span data-i18n="rotateDevice">Rotate your device for the best experience</span></div>
+      </div>
+    </main>
+
+    <footer class="dock" id="dock">
+      <button class="dock-btn" data-act="ccw" type="button"><span class="dock-glyph">↺</span><span data-i18n="rotateLeft">Rotate CCW</span></button>
+      <button class="dock-btn" data-act="cw" type="button"><span class="dock-glyph">↻</span><span data-i18n="rotateRight">Rotate CW</span></button>
+      <button class="dock-btn" data-act="pause" type="button"><span class="dock-glyph">⏸</span><span data-i18n="pause">Pause</span></button>
+      <button class="dock-btn" data-act="help" type="button"><span class="dock-glyph">?</span><span data-i18n="help">Help</span></button>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <input id="fileInput" type="file" accept="application/json,.json" hidden>
+
+  <!-- Settings -->
+  <div class="modal-backdrop" id="settingsModal" hidden>
+    <section class="modal paper" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <header class="modal-head">
+        <h2 id="settingsTitle" data-i18n="settings">Settings</h2>
+        <button class="modal-close" data-close="settingsModal" type="button" aria-label="Close">✕</button>
+      </header>
+      <div class="modal-body">
+        <div class="field">
+          <label class="field-label" data-i18n="language">Language</label>
+          <div id="langChips" class="chips"></div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="musicRange"><span data-i18n="musicVolume">Music</span> <b id="musicValue">55%</b></label>
+          <input id="musicRange" class="range" type="range" min="0" max="100" step="1" value="55">
+        </div>
+        <div class="field">
+          <label class="field-label" for="sfxRange"><span data-i18n="sfxVolume">Sound Effects</span> <b id="sfxValue">80%</b></label>
+          <input id="sfxRange" class="range" type="range" min="0" max="100" step="1" value="80">
+        </div>
+        <div class="switch-row">
+          <label class="switch"><input id="muteCheck" type="checkbox"><span data-i18n="mute">Mute</span></label>
+          <label class="switch"><input id="fullscreenCheck" type="checkbox"><span data-i18n="fullscreen">Fullscreen</span></label>
+        </div>
+        <div class="stats-box" id="statsBox"></div>
+        <div class="field">
+          <label class="field-label" data-i18n="saveData">Save Data</label>
+          <p class="hint" data-i18n="saveHint">Your progress is stored on this device. Export it to move to another device.</p>
+          <div class="save-actions">
+            <button class="btn stone" id="btnExport" type="button" data-i18n="exportSave">Export Save</button>
+            <button class="btn stone" id="btnImport" type="button" data-i18n="importSave">Import Save</button>
+            <button class="btn stone danger" id="btnReset" type="button" data-i18n="resetSave">Reset Save</button>
+          </div>
+        </div>
+        <div class="portal-box">
+          <a class="portal-link" href="https://fun.aitobox.com" target="_blank" rel="noopener noreferrer">🎮 <span data-i18n="poweredBy">Powered by fun.aitobox.com</span></a>
+          <button class="btn gold tiny" id="btnEaster" type="button" data-i18n="about">About</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- How to play -->
+  <div class="modal-backdrop" id="helpModal" hidden>
+    <section class="modal paper wide" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <header class="modal-head">
+        <h2 id="helpTitle" data-i18n="howToPlay">How to Play</h2>
+        <button class="modal-close" data-close="helpModal" type="button" aria-label="Close">✕</button>
+      </header>
+      <div class="modal-body">
+        <div id="helpGoal" class="goal-banner"></div>
+        <ol class="tutorial-list" id="tutorialList"></ol>
+        <div class="bonus-grid" id="bonusGrid"></div>
+        <div class="hint-row" id="hintRow"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- About / credits -->
+  <div class="modal-backdrop" id="aboutModal" hidden>
+    <section class="modal paper" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+      <header class="modal-head">
+        <h2 id="aboutTitle" data-i18n="about">About</h2>
+        <button class="modal-close" data-close="aboutModal" type="button" aria-label="Close">✕</button>
+      </header>
+      <div class="modal-body about-body">
+        <div class="about-logo">🚀 <strong>ROCKET MANIA!</strong></div>
+        <p id="aboutCredits"></p>
+        <p class="muted" id="aboutMade"></p>
+        <p class="muted" id="aboutDisclaimer"></p>
+        <p id="aboutSoundtrack" class="muted"></p>
+        <a class="portal-link" href="https://fun.aitobox.com" target="_blank" rel="noopener noreferrer">🎮 <span data-i18n="poweredBy">Powered by fun.aitobox.com</span></a>
+      </div>
+    </section>
+  </div>
+
+  <!-- Easter egg -->
+  <div class="modal-backdrop" id="easterModal" hidden>
+    <section class="modal paper easter" role="dialog" aria-modal="true" aria-labelledby="easterTitle">
+      <header class="modal-head">
+        <h2 id="easterTitle" data-i18n="easterEggTitle">Easter Egg Discovered!</h2>
+        <button class="modal-close" data-close="easterModal" type="button" aria-label="Close">✕</button>
+      </header>
+      <div class="modal-body easter-body">
+        <div class="easter-fireworks">🎆 🎇 🎆</div>
+        <p id="easterBody"></p>
+        <a class="btn gold" href="https://fun.aitobox.com" target="_blank" rel="noopener noreferrer" data-i18n="visitPortal">Visit fun.aitobox.com</a>
+      </div>
+    </section>
+  </div>
+
+  <!-- Confirm -->
+  <div class="modal-backdrop" id="confirmModal" hidden>
+    <section class="modal paper small" role="alertdialog" aria-modal="true">
+      <div class="modal-body">
+        <p id="confirmText" class="confirm-text"></p>
+        <div class="save-actions center">
+          <button class="btn gold" id="btnConfirmYes" type="button" data-i18n="yes">Yes</button>
+          <button class="btn stone" id="btnConfirmNo" type="button" data-i18n="no">No</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- High score name -->
+  <div class="modal-backdrop" id="nameModal" hidden>
+    <section class="modal paper small" role="dialog" aria-modal="true">
+      <div class="modal-body">
+        <h2 class="name-title" data-i18n="newHighScore">New High Score!</h2>
+        <p id="nameScore" class="name-score"></p>
+        <label class="field-label" for="nameInput" data-i18n="enterName">Enter your name</label>
+        <input id="nameInput" class="text-input" type="text" maxlength="14" autocomplete="nickname" spellcheck="false">
+        <div class="save-actions center">
+          <button class="btn gold" id="btnNameSubmit" type="button" data-i18n="submit">Submit</button>
+          <button class="btn stone" id="btnNameSkip" type="button" data-i18n="skip">Skip</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="src/config.js?v=10"></script>
+  <script src="src/utils.js?v=10"></script>
+  <script src="src/i18n.js?v=10"></script>
+  <script src="src/storage.js?v=10"></script>
+  <script src="src/assets.js?v=10"></script>
+  <script src="src/audio.js?v=10"></script>
+  <script src="src/fx.js?v=10"></script>
+  <script src="src/board.js?v=10"></script>
+  <script src="src/board_burn.js?v=10"></script>
+  <script src="src/board_draw.js?v=10"></script>
+  <script src="src/game.js?v=10"></script>
+  <script src="src/ui.js?v=10"></script>
+  <script src="src/saveui.js?v=10"></script>
+  <script src="src/main.js?v=10"></script>
+</body>
+</html>

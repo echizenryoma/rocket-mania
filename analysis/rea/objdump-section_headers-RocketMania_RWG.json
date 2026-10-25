@@ -1,0 +1,66 @@
+{
+  "evidence_id": "ev_ac0b130315aed5bbe1b55d54613352212967ac2bda96731f87e2dfcf8701a198",
+  "subject": {
+    "name": "RocketMania.RWG",
+    "digest": {
+      "sha256": "800d3439950645efa4516ce2940217ef2bd371cdf7cf150f64b157a3790cf6ae"
+    },
+    "local_path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.RWG",
+    "format": "unknown",
+    "architecture": null
+  },
+  "provider": {
+    "id": "gnu.objdump",
+    "name": "GNU objdump",
+    "version": null
+  },
+  "analysis_profile": null,
+  "predicate_type": "rea.reverse-engineering.command-observation",
+  "operation": "inspect_with_objdump",
+  "parameters": {
+    "path": "source\\RocketMania.RWG",
+    "operation": "section_headers",
+    "follow_debug_links": false,
+    "provider_executable": "D:\\ProgramData\\Scoop\\apps\\msys2\\current\\clang64\\bin\\objdump.EXE",
+    "command_arguments": [
+      "-h",
+      "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.RWG"
+    ]
+  },
+  "raw_result": {
+    "stdout": "\nD:\\Projects\\github\\rocket-mania\\source\\RocketMania.RWG:\tfile format coff-i386\n\nSections:\nIdx Name          Size     VMA      Type\n  0 .text         000c2ad6 00401000 TEXT\n  1 .rdata        0001fb62 004c4000 DATA\n  2 .data         00013000 004e4000 DATA\n  3 .rsrc         00001268 0052f000 DATA\n",
+    "stderr": "",
+    "exit_code": 0,
+    "signal": null,
+    "output_truncated": false,
+    "completion_status": "complete",
+    "artifact_sha256_after": "800d3439950645efa4516ce2940217ef2bd371cdf7cf150f64b157a3790cf6ae",
+    "artifact_changed": false
+  },
+  "normalized_result": {
+    "stdout": "\nD:\\Projects\\github\\rocket-mania\\source\\RocketMania.RWG:\tfile format coff-i386\n\nSections:\nIdx Name          Size     VMA      Type\n  0 .text         000c2ad6 00401000 TEXT\n  1 .rdata        0001fb62 004c4000 DATA\n  2 .data         00013000 004e4000 DATA\n  3 .rsrc         00001268 0052f000 DATA\n",
+    "stderr": "",
+    "exit_code": 0,
+    "signal": null,
+    "output_truncated": false,
+    "completion_status": "complete",
+    "artifact_sha256_after": "800d3439950645efa4516ce2940217ef2bd371cdf7cf150f64b157a3790cf6ae",
+    "artifact_changed": false
+  },
+  "confidence": "observed",
+  "authority": "shipped-artifact",
+  "environment": null,
+  "limitations": [
+    "The executable version and supported formats are reported as unknown because no reliable version probe was performed.",
+    "A non-zero process exit is preserved as an observed command result.",
+    "When both are available, pre-run and post-run digests detect artifact changes across the provider call but cannot prove the exact bytes consumed during the call."
+  ],
+  "relationship_coverage": null,
+  "locations": [
+    {
+      "kind": "artifact-path",
+      "path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.RWG"
+    }
+  ],
+  "evidence_links": []
+}

@@ -1,0 +1,66 @@
+{
+  "evidence_id": "ev_c5bb3a7267ec5f47ed4e6ba92107460e1d65268cdaeeab8287a70f688f790f58",
+  "subject": {
+    "name": "RocketMania.exe",
+    "digest": {
+      "sha256": "cafa00d151b877dbe3a666bedb82c737fab2ce14176b79c5ed730f547edee3a1"
+    },
+    "local_path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.exe",
+    "format": "unknown",
+    "architecture": null
+  },
+  "provider": {
+    "id": "gnu.objdump",
+    "name": "GNU objdump",
+    "version": null
+  },
+  "analysis_profile": null,
+  "predicate_type": "rea.reverse-engineering.command-observation",
+  "operation": "inspect_with_objdump",
+  "parameters": {
+    "path": "source\\RocketMania.exe",
+    "operation": "symbols",
+    "follow_debug_links": false,
+    "provider_executable": "D:\\ProgramData\\Scoop\\apps\\msys2\\current\\clang64\\bin\\objdump.EXE",
+    "command_arguments": [
+      "-t",
+      "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.exe"
+    ]
+  },
+  "raw_result": {
+    "stdout": "\nD:\\Projects\\github\\rocket-mania\\source\\RocketMania.exe:\tfile format coff-i386\n\nSYMBOL TABLE:\n",
+    "stderr": "",
+    "exit_code": 0,
+    "signal": null,
+    "output_truncated": false,
+    "completion_status": "complete",
+    "artifact_sha256_after": "cafa00d151b877dbe3a666bedb82c737fab2ce14176b79c5ed730f547edee3a1",
+    "artifact_changed": false
+  },
+  "normalized_result": {
+    "stdout": "\nD:\\Projects\\github\\rocket-mania\\source\\RocketMania.exe:\tfile format coff-i386\n\nSYMBOL TABLE:\n",
+    "stderr": "",
+    "exit_code": 0,
+    "signal": null,
+    "output_truncated": false,
+    "completion_status": "complete",
+    "artifact_sha256_after": "cafa00d151b877dbe3a666bedb82c737fab2ce14176b79c5ed730f547edee3a1",
+    "artifact_changed": false
+  },
+  "confidence": "observed",
+  "authority": "shipped-artifact",
+  "environment": null,
+  "limitations": [
+    "The executable version and supported formats are reported as unknown because no reliable version probe was performed.",
+    "A non-zero process exit is preserved as an observed command result.",
+    "When both are available, pre-run and post-run digests detect artifact changes across the provider call but cannot prove the exact bytes consumed during the call."
+  ],
+  "relationship_coverage": null,
+  "locations": [
+    {
+      "kind": "artifact-path",
+      "path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.exe"
+    }
+  ],
+  "evidence_links": []
+}

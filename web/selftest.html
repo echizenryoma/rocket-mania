@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rocket Mania self test</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2310231f'/%3E%3Cpath d='M16 4l6 10h-4v7h-4v-7H10z' fill='%23ffd24a'/%3E%3C/svg%3E">
+<style>
+  body { margin: 0; background: #0b1c1a; color: #f6e7c1; font: 14px monospace; }
+  iframe { width: 1280px; height: 800px; border: 0; position: absolute; left: -2000px; top: 0; }
+  #mobile { width: 390px; height: 844px; }
+  pre { padding: 16px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<pre id="out">running…</pre>
+<iframe id="game" src="index.html?atb_lang=en"></iframe>
+<iframe id="mobile" src="index.html?atb_lang=en"></iframe>
+<script>
+  const results = [];
+  const out = document.getElementById("out");
+  function log(name, ok, info) {
+    results.push({ name, ok: !!ok, info: info === undefined ? "" : String(info) });
+    out.textContent = results.map(r => (r.ok ? "PASS " : "FAIL ") + r.name + (r.info ? " :: " + r.info : "")).join("\n");
+  }
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+  async function waitFor(fn, ms) {
+    const end = Date.now() + (ms || 12000);
+    while (Date.now() < end) {
+      try { if (fn()) return true; } catch (e) {}
+      await sleep(60);
+    }
+    return false;
+  }
+  (async () => {
+    const f = document.getElementById("game");
+    const okBoot = await waitFor(() => {
+      const w = f.contentWindow;
+      return w && w.RM && w.__RM_APP__ && w.__RM_APP__.ready;
+    }, 15000);
+    log("boot/ready", okBoot);
+    if (!okBoot) { document.title = "SELFTEST FAIL"; return; }
+    const w = f.contentWindow, app = w.__RM_APP__, RM = w.RM;
+    await sleep(150);
+
+    log("assets all loaded", app.assets.failed.length === 0, app.assets.failed.join(","));
+    const dragonFrames = [1, 2, 3, 4, 5, 6].map(i => app.assets.get("outofhole0" + i));
+    log("dragon frames loaded", dragonFrames.every(img => img && img.complete && img.naturalWidth === 104),
+      dragonFrames.map(img => img && img.naturalWidth).join(","));
+    const df = app.ui.sidebarDragonFrame.bind(app.ui);
+    log("dragon emerge/hold/retract loop",
+      df(0.5) === 0 && df(1.1) === 3 && df(3) === 5 && df(5.0) === 3 && df(5.8) === 0 && df(6.5) === 0,
+      [0.5, 1.1, 3, 5.0, 5.8, 6.5].map(t => t + ":" + df(t)).join(" "));
+    const dOut = app.ui.sidebarDragonOut.bind(app.ui);
+    log("dragon fully out of hole",
+      dOut(0.5) === 0 && dOut(2.5) === 1 && dOut(5.8) === 0 && dOut(0.95) > 0.4 && dOut(0.95) < 0.8,
+      [0.5, 0.95, 2.5, 5.8].map(t => t + ":" + dOut(t).toFixed(2)).join(" "));
+    const chestPlates = [0, 1, 2, 3, 4].map(i => app.assets.get("chest" + i));
+    log("coin chest plates loaded", chestPlates.every(img => img && img.complete && img.naturalWidth === 57),
+      chestPlates.map(img => img && img.naturalWidth).join(","));
+    log("coin chest fill levels", [0, 3, 7, 12, 20].map(n => app.ui.coinChestLevel(n)).join("") === "01234",
+      [0, 3, 7, 12, 20].map(n => n + ":" + app.ui.coinChestLevel(n)).join(" "));
+    log("menu state", app.state === "menu", app.state);
+
+    function clickGame(x, y, button) {
+      const cv = w.document.getElementById("game");
+      const r = cv.getBoundingClientRect();
+      const opts = {
+        clientX: r.left + x * r.width / 640,
+        clientY: r.top + y * r.height / 480,
+        button: button || 0, buttons: button === 2 ? 2 : 1, bubbles: true, cancelable: true,
+        pointerId: 1, pointerType: "mouse",
+      };
+      cv.dispatchEvent(new w.PointerEvent("pointerdown", opts));
+      w.dispatchEvent(new w.PointerEvent("pointerup", opts));
+    }
+
+    // Canvas pointer routing: click the Classic menu plate.
+    log("main menu hides high scores",
+      app.buttons.every((b) => b.action !== "highscores"),
+      app.buttons.map((b) => b.action).join(","));
+    const menuBtn = app.buttons.find(b => b.action === "menuClassic");
+    if (menuBtn) {
+      clickGame(menuBtn.x + menuBtn.w / 2, menuBtn.y + menuBtn.h / 2);
+      await sleep(80);
+      log("pointer menu click", app.state === "difficulty", app.state);
+    } else {
+      log("pointer menu click", false, "button missing");
+    }
+    const keys = Object.keys(RM.I18N.DICT.en);
+    let missingTotal = 0;
+    for (const [lang, dict] of Object.entries(RM.I18N.DICT)) {
+      const miss = keys.filter(k => !(k in dict));
+      missingTotal += miss.length;
+      log("i18n " + lang, miss.length === 0, miss.slice(0, 6).join(","));
+      RM.I18N.setLang(lang);
+      log("i18n switch " + lang, RM.I18N.t("score") !== "score" && RM.I18N.t("rankDragon") !== "rankDragon");
+    }
+    RM.I18N.setLang("en");
+
+    // Classic game.
+    app.startGame("classic", "easy");
+    await sleep(120);
+    const b = app.game.board;
+    log("classic mode", app.state === "playing" && app.game.mode === "classic");
+    log("classic full grid", b.countTiles() === 54, b.countTiles());
+    log("nine rockets", b.rockets.length === 9);
+    log("no instant fuse", !b.ready);
+    log("carved solution exists", b.verifySolution() === true);
+    let genOk = true;
+    for (let i = 0; i < 12; i++) {
+      b.resetBoard();
+      if (b.ready || !b.verifySolution()) { genOk = false; break; }
+    }
+    log("12 generated boards valid", genOk);
+    const sampleDrop = (lvl) => {
+      const old = app.game.level;
+      app.game.level = lvl;
+      let n = 0;
+      for (let i = 0; i < 4000; i++) if (b.pickItem()) n++;
+      app.game.level = old;
+      return n / 4000;
+    };
+    const d1 = sampleDrop(1), d6 = sampleDrop(6), d12 = sampleDrop(12);
+    log("item drops scale with level",
+      d1 < 0.12 && d6 > d1 + 0.05 && d12 <= 0.33,
+      d1.toFixed(3) + " -> " + d6.toFixed(3) + " -> " + d12.toFixed(3));
+
+    let rotTarget = null;
+    for (let r = 0; r < 9 && !rotTarget; r++) for (let c = 0; c < 6 && !rotTarget; c++) {
+      const t = b.grid[r][c];
+      if (t && t.type !== "cross" && !t.item) rotTarget = { c, r, m: b.maskOf(t) };
+    }
+    if (rotTarget) {
+      const cx = w.RM.CONFIG.GRID.x + rotTarget.c * 42 + 21;
+      const cy = w.RM.CONFIG.GRID.y + rotTarget.r * 42 + 21;
+      clickGame(cx, cy);
+      await sleep(80);
+      log("pointer rotates tile", b.maskOf(b.grid[rotTarget.r][rotTarget.c]) !== rotTarget.m, "");
+    } else {
+      log("pointer rotates tile", false, "no target");
+    }
+
+    // Deterministic launch via the demo route.
+    b.demoLevel();
+    log("demo fuse ready", b.ready === true);
+    // The circuit-close sound must fire the moment the road becomes ready,
+    // not when the burn finishes clearing tiles.
+    const connLog = [];
+    const connOrig = app.game.sfx.bind(app.game);
+    app.game.sfx = (id, opts) => { connLog.push(id); return connOrig(id, opts); };
+    b.ready = false; b.connectSoundPlayed = false; b.phase = "idle"; b.igniteTimer = 0;
+    connLog.length = 0;
+    b.ready = true;
+    b.update(1 / 60);
+    app.game.sfx = connOrig;
+    log("connection sound fires on close",
+      connLog.includes("tube") && b.phase === "igniting",
+      connLog.join(",") + " phase=" + b.phase);
+    b.phase = "idle"; b.igniteTimer = 0; b.connectSoundPlayed = false;
+    b.computeFlow();
+    const hotTiles = [];
+    for (let rr = 0; rr < b.rows; rr++) {
+      for (let cc = 0; cc < b.cols; cc++) {
+        const tt = b.grid[rr][cc];
+        if (tt && tt.flow === 3) hotTiles.push(tt);
+      }
+    }
+    const tintYellow = hotTiles.filter((tt) => tt.dMatch <= tt.dRocket).length;
+    const tintRed = hotTiles.length - tintYellow;
+    log("connected path splits yellow/red",
+      hotTiles.length > 2 && tintYellow > 0 && tintRed > 0,
+      hotTiles.length + " tiles: yellow " + tintYellow + ", red " + tintRed);
+    const scoreBefore = app.game.score;
+    const coinsBefore = app.game.coinBox;
+    const sfxLog = [];
+    const origSfx = app.game.sfx.bind(app.game);
+    app.game.sfx = (id, opts) => { sfxLog.push(id); return origSfx(id, opts); };
+    b.launch();
+    log("launch starts burn", b.phase === "burning", b.phase);
+    log("burned coins banked immediately", app.game.coinBox > coinsBefore,
+      coinsBefore + " -> " + app.game.coinBox);
+    const keepers = new Map();
+    if (b.burn) {
+      for (let rr = 0; rr < b.rows; rr++) {
+        for (let cc = 0; cc < b.cols; cc++) {
+          const tt = b.grid[rr][cc];
+          if (tt && !b.burn.set.has(cc + "," + rr)) keepers.set(tt, tt.type + ":" + tt.rot);
+        }
+      }
+    }
+    if (b.burn) {
+      const delays = [...b.burn.set].map((k) => {
+        const [c, r] = k.split(",").map(Number);
+        const t = b.grid[r][c];
+        return { c, d: t ? t.burnDelay : 0 };
+      });
+      const left = Math.min(...delays.filter((x) => x.c === 0).map((x) => x.d));
+      const right = Math.max(...delays.filter((x) => x.c === 5).map((x) => x.d));
+      log("burn wave left-to-right", Number.isFinite(left) && Number.isFinite(right) && left < right,
+        left.toFixed(2) + " -> " + right.toFixed(2));
+    } else {
+      log("burn wave left-to-right", false, "no burn state");
+    }
+    await sleep(1900);
+    app.game.sfx = origSfx;
+    let rotKept = 0, rotChanged = 0;
+    for (const [tt, sig] of keepers) {
+      if (tt.type + ":" + tt.rot === sig) rotKept++;
+      else rotChanged++;
+    }
+    log("gravity keeps tile rotations", keepers.size > 0 && rotChanged === 0,
+      rotKept + " kept / " + rotChanged + " changed");
+    log("coin contact sound", sfxLog.some((id) => id.startsWith("coin")),
+      sfxLog.filter((id) => id.startsWith("coin")).join(","));
+    log("launch scores", app.game.score > scoreBefore, app.game.score - scoreBefore);
+    log("rocket progress", app.game.launchedThisLevel > 0, app.game.launchedThisLevel);
+    const autoCoins = app.game.coinBox;
+    const autoScore = app.game.score;
+    b.awardBonusCoins(3);
+    log("bonus coins auto-settle",
+      app.game.coinBox > autoCoins && app.game.score > autoScore &&
+      b.coinPops.length > 0 && b.crowdCoins === undefined,
+      autoCoins + " -> " + app.game.coinBox + ", pops " + b.coinPops.length);
+
+    // Full level progression using the guaranteed carved route.
+    app.startGame("classic", "easy");
+    await sleep(100);
+    const pg = app.game;
+    let progLaunches = 0;
+    for (let i = 0; i < 16 && app.state === "playing"; i++) {
+      const pboard = pg.board;
+      for (const rk of pboard.rockets) { rk.state = "idle"; rk.timer = 0; }
+      if (pboard.phase !== "idle") { pboard.phase = "idle"; pboard.burn = null; pboard.igniteTimer = 0; }
+      if (!pboard.solutionSpec || !pboard.solutionSpec.length) break;
+      for (const s of pboard.solutionSpec) {
+        const t = pboard.grid[s.r][s.c];
+        if (t) { t.type = s.type; t.rot = s.rot; }
+      }
+      pboard.computeFlow();
+      if (!pboard.ready) break;
+      pboard.launch();
+      progLaunches++;
+      for (let k = 0; k < 220; k++) {
+        pg.update(1 / 60);
+        if (app.state !== "playing") break;
+        if (pg.levelComplete && pg.levelClearTimer <= 0) break;
+        if (!pg.levelComplete && pboard.phase === "idle") break;
+      }
+    }
+    log("progression launches", progLaunches > 0, progLaunches);
+    log("progression cinematic", app.state === "levelclear" || app.state === "levelup", app.state);
+    if (app.state === "levelclear") {
+      for (let k = 0; k < 50; k++) app.updateCinematic(0.1);
+    }
+    log("cinematic clears all pipes", pg.board.countTiles() === 0, pg.board.countTiles());
+    log("progression levelup", app.state === "levelup", app.state + " score=" + pg.score);
+    log("progression target", pg.launchedThisLevel >= pg.target, pg.launchedThisLevel + "/" + pg.target);
+    app.invoke("nextLevel");
+    await sleep(120);
+    log("next level advances", app.state === "playing" && app.game.level === 2, app.game.level);
+    log("level 2 fresh grid", app.game.board.countTiles() === 54);
+
+    // Game over + high score prompt path.
+    app.game.score = 12345;
+    app.game.gameOver("outOfTime");
+    await sleep(800);
+    log("gameover state", app.state === "gameover", app.state);
+    const nameModal = w.document.getElementById("nameModal");
+    if (nameModal && !nameModal.hidden) {
+      const input = w.document.getElementById("nameInput");
+      input.value = "TESTER";
+      w.document.getElementById("btnNameSubmit").click();
+      await sleep(120);
+    }
+    const hs = RM.Storage.getHighScores();
+    log("high score record", (hs.classic || []).some(e => e.name === "TESTER" || e.score === 12345), JSON.stringify(hs.classic[0] || {}));
+
+    // Storage export / reset / import round-trip.
+    RM.Storage.saveSettings({ lang: "fr", music: 0.31, sfx: 0.42, muted: true });
+    const env = RM.Storage.exportSave();
+    log("export envelope", env.game_id === "atb_rocket_mania" && env.data && env.data.settings, env.game_id);
+    RM.Storage.resetAll();
+    const resetLang = RM.Storage.getSettings().lang;
+    log("reset clears", resetLang === null, String(resetLang));
+    const imported = RM.Storage.importSave(env);
+    const restored = RM.Storage.getSettings();
+    log("import round-trip", imported.ok && restored.lang === "fr" && Math.abs(restored.music - 0.31) < 0.001, JSON.stringify(imported));
+    const bad = RM.Storage.importSave({ game_id: "nope", data: {} });
+    log("import rejects wrong id", bad.ok === false);
+    const hs2 = RM.Storage.getHighScores();
+    log("high scores survived import", (hs2.classic || []).length > 0);
+    RM.Storage.addHighScore("strategy", { name: "SELFTEST", score: 777777, level: 1 });
+    log("high score insert", RM.Storage.getHighScores().strategy[0].name === "SELFTEST");
+
+    // Strategy mode.
+    app.startGame("strategy", "medium");
+    await sleep(150);
+    log("strategy mode", app.game.mode === "strategy" && app.game.matchCount === 10, app.game.matchCount);
+    log("strategy full grid", app.game.board.countTiles() === 54);
+    const sb = app.game.board;
+    sb.demoLevel();
+    const giftTile = sb.grid[0][0] || sb.grid[0][1];
+    giftTile.item = { kind: "match", bonus: true, fizzle: 3 };
+    let launchCalls = 0, fizzlePasses = 0;
+    const origLaunch = sb.launch.bind(sb);
+    sb.launch = () => { launchCalls++; return origLaunch(); };
+    const origFizzle = sb.fizzleMatches.bind(sb);
+    sb.fizzleMatches = () => { fizzlePasses++; origFizzle(); };
+    const dropsBefore = [];
+    for (let rr = 0; rr < sb.rows; rr++) {
+      for (let cc = 0; cc < sb.cols; cc++) {
+        const tt = sb.grid[rr][cc];
+        if (tt && tt.item && tt.item.bonus) dropsBefore.push(tt.item);
+      }
+    }
+    sb.launch();
+    let freshFizzle = null;
+    for (let rr = 0; rr < sb.rows; rr++) {
+      for (let cc = 0; cc < sb.cols; cc++) {
+        const tt = sb.grid[rr][cc];
+        if (tt && tt.item && tt.item.bonus && !dropsBefore.includes(tt.item)) freshFizzle = tt.item.fizzle;
+      }
+    }
+    sb.launch = origLaunch;
+    sb.fizzleMatches = origFizzle;
+    log("strategy consumes match", app.game.matchCount === 9, app.game.matchCount);
+    log("strategy launch scored", app.game.score > 0, app.game.score);
+    log("gift ages one step per launch",
+      giftTile.item && giftTile.item.fizzle === 2 && launchCalls === 1 && fizzlePasses === 1,
+      "fizzle=" + (giftTile.item && giftTile.item.fizzle) + " launches=" + launchCalls + " passes=" + fizzlePasses);
+    log("fresh gift starts with three uses", freshFizzle === 3, String(freshFizzle));
+    for (let k = 0; k < 900 && (sb.phase === "burning" || sb.phase === "settling"); k++) {
+      sb.update(1 / 60);
+    }
+    await sleep(120);
+    const torchImg = app.assets.get("torch");
+    log("torch sprite loaded", torchImg && torchImg.complete && torchImg.naturalWidth === 126,
+      torchImg && torchImg.naturalWidth);
+    log("bonus match torch tiers",
+      [4, 3, 2, 1].map((f) => sb.bonusMatchRow(f)).join("") === "0012" &&
+      sb.bonusMatchRow(null) === 0,
+      [4, 3, 2, 1, null].map((f) => sb.bonusMatchRow(f)).join(","));
+    const tileList = [];
+    for (let rr = 0; rr < sb.rows && tileList.length < 2; rr++) {
+      for (let cc = 0; cc < sb.cols && tileList.length < 2; cc++) {
+        if (sb.grid[rr][cc]) tileList.push(sb.grid[rr][cc]);
+      }
+    }
+    const testTile = tileList[0], plainTile = tileList[1];
+    const savedItem = testTile.item;
+    const plainSaved = plainTile.item;
+    testTile.item = { kind: "match", fizzle: 3 };
+    plainTile.item = { kind: "match", fizzle: 3 };
+    sb.fizzleMatches();
+    log("every strategy match ages",
+      testTile.item && testTile.item.fizzle === 2 && plainTile.item && plainTile.item.fizzle === 2,
+      "a:" + (testTile.item && testTile.item.fizzle) + " b:" + (plainTile.item && plainTile.item.fizzle));
+    testTile.item = savedItem;
+    plainTile.item = plainSaved;
+
+    // Arcade mode + falling + column drag.
+    app.startGame("arcade", "hard");
+    await sleep(150);
+    const c0 = app.game.board.countTiles();
+    log("arcade starts low", c0 >= 18 && c0 <= 20, c0);
+    log("arcade drag flag", app.game.modeCfg.drag === true);
+    app.game.board.spawnTimer = 0;
+    app.game.board.updateArcade(0.05);
+    const c1 = app.game.board.countTiles();
+    log("arcade tiles fall", c1 > c0, c1);
+    const ab = app.game.board;
+    let dragOk = false;
+    let destC = -1;
+    let srcC = 0;
+    for (let c = 1; c < 6; c++) if (ab.columnHeight(c) > ab.columnHeight(srcC)) srcC = c;
+    for (let c = 0; c < 6; c++) {
+      if (c !== srcC && ab.columnHeight(c) <= ab.columnHeight(srcC)) { destC = c; break; }
+    }
+    if (destC >= 0) {
+      const before = ab.countTiles();
+      const srcR = 8;
+      ab.beginDrag(srcC, srcR, 0, 0);
+      if (ab.drag) {
+        ab.drag.to = { c: destC, r: 5 };
+        ab.drag.moved = true;
+      }
+      dragOk = ab.endDrag() && ab.countTiles() === before;
+      log("arcade column drag", dragOk, "src=" + srcC + " dest=" + destC + " count=" + ab.countTiles());
+    } else {
+      log("arcade column drag", false, "no valid target");
+    }
+    // A short column can also be dragged onto a taller stack (upward move).
+    for (let r = 0; r < ab.rows; r++) { ab.grid[r][0] = null; ab.grid[r][1] = null; }
+    const upTile = ab.makeTile(0, 8);
+    ab.grid[8][0] = upTile;
+    for (let i = 0; i < 4; i++) ab.grid[8 - i][1] = ab.makeTile(1, 8 - i);
+    const beforeUp = ab.countTiles();
+    ab.beginDrag(0, 8, 0, 0);
+    if (ab.drag) {
+      ab.drag.to = { c: 1, r: 3 };
+      ab.drag.moved = true;
+    }
+    const movedUp = ab.endDrag();
+    let landedRow = -1;
+    for (let r = 0; r < ab.rows; r++) if (ab.grid[r][1] === upTile) landedRow = r;
+    log("arcade drag can move up",
+      movedUp && landedRow >= 0 && landedRow < 8 && ab.countTiles() === beforeUp,
+      "row=" + landedRow);
+
+    // Modal + language DOM surfaces.
+    app.openSettings();
+    await sleep(60);
+    const settings = w.document.getElementById("settingsModal");
+    log("settings modal opens", settings && !settings.hidden);
+    app.setLanguage("ja");
+    await sleep(60);
+    log("toolbar language sync", w.document.getElementById("langSelect").value === "ja");
+    log("translated DOM", w.document.getElementById("settingsTitle").textContent !== "Settings", w.document.getElementById("settingsTitle").textContent);
+    w.RM.Shell.closeModal("settingsModal");
+    await sleep(50);
+    app.setLanguage("en");
+
+    // Mobile layout.
+    const mf = document.getElementById("mobile");
+    const okMobile = await waitFor(() => {
+      const mw = mf.contentWindow;
+      return mw && mw.__RM_APP__ && mw.__RM_APP__.ready;
+    }, 12000);
+    let mobileInfo = "no boot";
+    let mobileOk = false;
+    if (okMobile) {
+      const mw = mf.contentWindow;
+      const cv = mw.document.getElementById("game");
+      const r = cv.getBoundingClientRect();
+      const dock = mw.getComputedStyle(mw.document.getElementById("dock")).display;
+      const frame = mw.document.getElementById("frame").getBoundingClientRect();
+      mobileInfo = "canvas=" + Math.round(r.width) + "x" + Math.round(r.height) + " frame=" + Math.round(frame.width) + " dock=" + dock;
+      mobileOk = frame.width <= 390 + 1 && dock !== "none";
+    }
+    log("mobile responsive", mobileOk, mobileInfo);
+
+    // Easter egg / portal check.
+    const badge = w.document.getElementById("brandBadge");
+    log("portal badge", !!badge && badge.href.indexOf("fun.aitobox.com") >= 0, badge && badge.href);
+
+    const failed = results.filter(r => !r.ok);
+    document.title = failed.length ? "SELFTEST FAIL " + failed.length : "SELFTEST PASS";
+    out.textContent = "RESULT: " + document.title + "\n" + results.map(r => (r.ok ? "PASS " : "FAIL ") + r.name + (r.info ? " :: " + r.info : "")).join("\n");
+  })().catch(e => {
+    document.title = "SELFTEST ERROR";
+    out.textContent = "RESULT: ERROR\n" + (e && e.stack || e) + "\n" + results.map(r => (r.ok ? "PASS " : "FAIL ") + r.name).join("\n");
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,885 @@
+{
+  "evidence_id": "ev_6afc6805fa3b4422150b45db99b821dd053a68a8e3c6aef1a935101ed4ae8f21",
+  "subject": {
+    "name": "RocketMania.RWG",
+    "digest": {
+      "sha256": "800d3439950645efa4516ce2940217ef2bd371cdf7cf150f64b157a3790cf6ae"
+    },
+    "local_path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.RWG",
+    "format": "pe",
+    "architecture": "x86"
+  },
+  "provider": {
+    "id": "rea-pe-resources",
+    "name": "REA PE resource parser",
+    "version": "1"
+  },
+  "analysis_profile": null,
+  "predicate_type": "rea.analysis",
+  "operation": "inspect_pe_resources",
+  "parameters": {
+    "path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.RWG",
+    "max_file_bytes": 67108864,
+    "max_entries": 16384
+  },
+  "raw_result": null,
+  "normalized_result": {
+    "artifact": {
+      "path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.RWG",
+      "sha256": "800d3439950645efa4516ce2940217ef2bd371cdf7cf150f64b157a3790cf6ae",
+      "bytes": 1019904
+    },
+    "format": "pe32",
+    "machine": 332,
+    "directory": {
+      "rva": 1241088,
+      "location": {
+        "offset": 1011712,
+        "bytes": 4712
+      },
+      "data_directory_location": {
+        "offset": 384,
+        "bytes": 8
+      }
+    },
+    "directories": [
+      {
+        "path": [],
+        "entry_locations": [],
+        "location": {
+          "offset": 1011712,
+          "bytes": 56
+        },
+        "characteristics": 0,
+        "timestamp": 0,
+        "major_version": 0,
+        "minor_version": 0,
+        "named_entries": 0,
+        "id_entries": 5
+      },
+      {
+        "path": [
+          {
+            "kind": "id",
+            "id": 1
+          }
+        ],
+        "entry_locations": [
+          {
+            "offset": 1011728,
+            "bytes": 8
+          }
+        ],
+        "location": {
+          "offset": 1011768,
+          "bytes": 32
+        },
+        "characteristics": 0,
+        "timestamp": 0,
+        "major_version": 0,
+        "minor_version": 0,
+        "named_entries": 0,
+        "id_entries": 2
+      },
+      {
+        "path": [
+          {
+            "kind": "id",
+            "id": 1
+          },
+          {
+            "kind": "id",
+            "id": 1
+          }
+        ],
+        "entry_locations": [
+          {
+            "offset": 1011728,
+            "bytes": 8
+          },
+          {
+            "offset": 1011784,
+            "bytes": 8
+          }
+        ],
+        "location": {
+          "offset": 1011912,
+          "bytes": 24
+        },
+        "characteristics": 0,
+        "timestamp": 0,
+        "major_version": 0,
+        "minor_version": 0,
+        "named_entries": 0,
+        "id_entries": 1
+      },
+      {
+        "path": [
+          {
+            "kind": "id",
+            "id": 1
+          },
+          {
+            "kind": "id",
+            "id": 2
+          }
+        ],
+        "entry_locations": [
+          {
+            "offset": 1011728,
+            "bytes": 8
+          },
+          {
+            "offset": 1011792,
+            "bytes": 8
+          }
+        ],
+        "location": {
+          "offset": 1011936,
+          "bytes": 24
+        },
+        "characteristics": 0,
+        "timestamp": 0,
+        "major_version": 0,
+        "minor_version": 0,
+        "named_entries": 0,
+        "id_entries": 1
+      },
+      {
+        "path": [
+          {
+            "kind": "id",
+            "id": 3
+          }
+        ],
+        "entry_locations": [
+          {
+            "offset": 1011736,
+            "bytes": 8
+          }
+        ],
+        "location": {
+          "offset": 1011800,
+          "bytes": 32
+        },
+        "characteristics": 0,
+        "timestamp": 0,
+        "major_version": 0,
+        "minor_version": 0,
+        "named_entries": 0,
+        "id_entries": 2
+      },
+      {
+        "path": [
+          {
+            "kind": "id",
+            "id": 3
+          },
+          {
+            "kind": "id",
+            "id": 3
+          }
+        ],
+        "entry_locations": [
+          {
+            "offset": 1011736,
+            "bytes": 8
+          },
+          {
+            "offset": 1011816,
+            "bytes": 8
+          }
+        ],
+        "location": {
+          "offset": 1011960,
+          "bytes": 24
+        },
+        "characteristics": 0,
+        "timestamp": 0,
+        "major_version": 0,
+        "minor_version": 0,
+        "named_entries": 0,
+        "id_entries": 1
+      },
+      {
+        "path": [
+          {
+            "kind": "id",
+            "id": 3
+          },
+          {
+            "kind": "id",
+            "id": 4
+          }
+        ],
+        "entry_locations": [
+          {
+            "offset": 1011736,
+            "bytes": 8
+          },
+          {
+            "offset": 1011824,
+            "bytes": 8
+          }
+        ],
+        "location": {
+          "offset": 1011984,
+          "bytes": 24
+        },
+        "characteristics": 0,
+        "timestamp": 0,
+        "major_version": 0,
+        "minor_version": 0,
+        "named_entries": 0,
+        "id_entries": 1
+      },
+      {
+        "path": [
+          {
+            "kind": "id",
+            "id": 12
+          }
+        ],
+        "entry_locations": [
+          {
+            "offset": 1011744,
+            "bytes": 8
+          }
+        ],
+        "location": {
+          "offset": 1011832,
+          "bytes": 32
+        },
+        "characteristics": 0,
+        "timestamp": 0,
+        "major_version": 0,
+        "minor_version": 0,
+        "named_entries": 2,
+        "id_entries": 0
+      },
+      {
+        "path": [
+          {
+            "kind": "id",
+            "id": 12
+          },
+          {
+            "kind": "name",
+            "name": "IDC_DRAGGING",
+            "utf16le_hex": "4900440043005f004400520041004700470049004e004700",
+            "location": {
+              "offset": 1012254,
+              "bytes": 26
+            }
+          }
+        ],
+        "entry_locations": [
+          {
+            "offset": 1011744,
+            "bytes": 8
+          },
+          {
+            "offset": 1011848,
+            "bytes": 8
+          }
+        ],
+        "location": {
+          "offset": 1012008,
+          "bytes": 24
+        },
+        "characteristics": 0,
+        "timestamp": 0,
+        "major_version": 0,
+        "minor_version": 0,
+        "named_entries": 0,
+        "id_entries": 1
+      },
+      {
+        "path": [
+          {
+            "kind": "id",
+            "id": 12
+          },
+          {
+            "kind": "name",
+            "name": "IDC_FINGER",
+            "utf16le_hex": "4900440043005f00460049004e00470045005200",
+            "location": {
+              "offset": 1012232,
+              "bytes": 22
+            }
+          }
+        ],
+        "entry_locations": [
+          {
+            "offset": 1011744,
+            "bytes": 8
+          },
+          {
+            "offset": 1011856,
+            "bytes": 8
+          }
+        ],
+        "location": {
+          "offset": 1012032,
+          "bytes": 24
+        },
+        "characteristics": 0,
+        "timestamp": 0,
+        "major_version": 0,
+        "minor_version": 0,
+        "named_entries": 0,
+        "id_entries": 1
+      },
+      {
+        "path": [
+          {
+            "kind": "id",
+            "id": 14
+          }
+        ],
+        "entry_locations": [
+          {
+            "offset": 1011752,
+            "bytes": 8
+          }
+        ],
+        "location": {
+          "offset": 1011864,
+          "bytes": 24
+        },
+        "characteristics": 0,
+        "timestamp": 0,
+        "major_version": 0,
+        "minor_version": 0,
+        "named_entries": 1,
+        "id_entries": 0
+      },
+      {
+        "path": [
+          {
+            "kind": "id",
+            "id": 14
+          },
+          {
+            "kind": "name",
+            "name": "IDI_MAIN_ICON",
+            "utf16le_hex": "4900440049005f004d00410049004e005f00490043004f004e00",
+            "location": {
+              "offset": 1012280,
+              "bytes": 28
+            }
+          }
+        ],
+        "entry_locations": [
+          {
+            "offset": 1011752,
+            "bytes": 8
+          },
+          {
+            "offset": 1011880,
+            "bytes": 8
+          }
+        ],
+        "location": {
+          "offset": 1012056,
+          "bytes": 24
+        },
+        "characteristics": 0,
+        "timestamp": 0,
+        "major_version": 0,
+        "minor_version": 0,
+        "named_entries": 0,
+        "id_entries": 1
+      },
+      {
+        "path": [
+          {
+            "kind": "id",
+            "id": 16
+          }
+        ],
+        "entry_locations": [
+          {
+            "offset": 1011760,
+            "bytes": 8
+          }
+        ],
+        "location": {
+          "offset": 1011888,
+          "bytes": 24
+        },
+        "characteristics": 0,
+        "timestamp": 0,
+        "major_version": 0,
+        "minor_version": 0,
+        "named_entries": 0,
+        "id_entries": 1
+      },
+      {
+        "path": [
+          {
+            "kind": "id",
+            "id": 16
+          },
+          {
+            "kind": "id",
+            "id": 1
+          }
+        ],
+        "entry_locations": [
+          {
+            "offset": 1011760,
+            "bytes": 8
+          },
+          {
+            "offset": 1011904,
+            "bytes": 8
+          }
+        ],
+        "location": {
+          "offset": 1012080,
+          "bytes": 24
+        },
+        "characteristics": 0,
+        "timestamp": 0,
+        "major_version": 0,
+        "minor_version": 0,
+        "named_entries": 0,
+        "id_entries": 1
+      }
+    ],
+    "resources": [
+      {
+        "index": 0,
+        "type": {
+          "kind": "id",
+          "id": 1
+        },
+        "name": {
+          "kind": "id",
+          "id": 1
+        },
+        "language": {
+          "kind": "id",
+          "id": 2057
+        },
+        "entry_locations": [
+          {
+            "offset": 1011728,
+            "bytes": 8
+          },
+          {
+            "offset": 1011784,
+            "bytes": 8
+          },
+          {
+            "offset": 1011928,
+            "bytes": 8
+          }
+        ],
+        "data_entry_location": {
+          "offset": 1012104,
+          "bytes": 16
+        },
+        "code_page": 0,
+        "reserved": 0,
+        "payload": {
+          "rva": 1242576,
+          "location": {
+            "offset": 1013200,
+            "bytes": 308
+          },
+          "sha256": "5b284c0501ca0a432f795a9c58d7c7a946eb3b1350b5ba045c1444c9efad27ad"
+        }
+      },
+      {
+        "index": 1,
+        "type": {
+          "kind": "id",
+          "id": 1
+        },
+        "name": {
+          "kind": "id",
+          "id": 2
+        },
+        "language": {
+          "kind": "id",
+          "id": 2057
+        },
+        "entry_locations": [
+          {
+            "offset": 1011728,
+            "bytes": 8
+          },
+          {
+            "offset": 1011792,
+            "bytes": 8
+          },
+          {
+            "offset": 1011952,
+            "bytes": 8
+          }
+        ],
+        "data_entry_location": {
+          "offset": 1012120,
+          "bytes": 16
+        },
+        "code_page": 0,
+        "reserved": 0,
+        "payload": {
+          "rva": 1242912,
+          "location": {
+            "offset": 1013536,
+            "bytes": 308
+          },
+          "sha256": "2df238355d19ff3015137ad865219a5922a60803f1ec2dff57dc30cfe1dc671a"
+        }
+      },
+      {
+        "index": 2,
+        "type": {
+          "kind": "id",
+          "id": 3
+        },
+        "name": {
+          "kind": "id",
+          "id": 3
+        },
+        "language": {
+          "kind": "id",
+          "id": 2057
+        },
+        "entry_locations": [
+          {
+            "offset": 1011736,
+            "bytes": 8
+          },
+          {
+            "offset": 1011816,
+            "bytes": 8
+          },
+          {
+            "offset": 1011976,
+            "bytes": 8
+          }
+        ],
+        "data_entry_location": {
+          "offset": 1012136,
+          "bytes": 16
+        },
+        "code_page": 0,
+        "reserved": 0,
+        "payload": {
+          "rva": 1243248,
+          "location": {
+            "offset": 1013872,
+            "bytes": 2216
+          },
+          "sha256": "f7382e058157b9d8a81245714adaf889caced1e99dbf4013a4d4e5308d5b2095"
+        }
+      },
+      {
+        "index": 3,
+        "type": {
+          "kind": "id",
+          "id": 3
+        },
+        "name": {
+          "kind": "id",
+          "id": 4
+        },
+        "language": {
+          "kind": "id",
+          "id": 2057
+        },
+        "entry_locations": [
+          {
+            "offset": 1011736,
+            "bytes": 8
+          },
+          {
+            "offset": 1011824,
+            "bytes": 8
+          },
+          {
+            "offset": 1012000,
+            "bytes": 8
+          }
+        ],
+        "data_entry_location": {
+          "offset": 1012152,
+          "bytes": 16
+        },
+        "code_page": 0,
+        "reserved": 0,
+        "payload": {
+          "rva": 1245464,
+          "location": {
+            "offset": 1016088,
+            "bytes": 296
+          },
+          "sha256": "a75d65fb85b22667b6158d9dbcdeb3902f4d519109762af8ac5d5106283fe84d"
+        }
+      },
+      {
+        "index": 4,
+        "type": {
+          "kind": "id",
+          "id": 12
+        },
+        "name": {
+          "kind": "name",
+          "name": "IDC_DRAGGING",
+          "utf16le_hex": "4900440043005f004400520041004700470049004e004700",
+          "location": {
+            "offset": 1012254,
+            "bytes": 26
+          }
+        },
+        "language": {
+          "kind": "id",
+          "id": 2057
+        },
+        "entry_locations": [
+          {
+            "offset": 1011744,
+            "bytes": 8
+          },
+          {
+            "offset": 1011848,
+            "bytes": 8
+          },
+          {
+            "offset": 1012024,
+            "bytes": 8
+          }
+        ],
+        "data_entry_location": {
+          "offset": 1012168,
+          "bytes": 16
+        },
+        "code_page": 0,
+        "reserved": 0,
+        "payload": {
+          "rva": 1243224,
+          "location": {
+            "offset": 1013848,
+            "bytes": 20
+          },
+          "sha256": "b07e022f8ef0a8e5fd3f56986b2e5bf06df07054e9ea9177996b0a6c27d74d7c"
+        }
+      },
+      {
+        "index": 5,
+        "type": {
+          "kind": "id",
+          "id": 12
+        },
+        "name": {
+          "kind": "name",
+          "name": "IDC_FINGER",
+          "utf16le_hex": "4900440043005f00460049004e00470045005200",
+          "location": {
+            "offset": 1012232,
+            "bytes": 22
+          }
+        },
+        "language": {
+          "kind": "id",
+          "id": 2057
+        },
+        "entry_locations": [
+          {
+            "offset": 1011744,
+            "bytes": 8
+          },
+          {
+            "offset": 1011856,
+            "bytes": 8
+          },
+          {
+            "offset": 1012048,
+            "bytes": 8
+          }
+        ],
+        "data_entry_location": {
+          "offset": 1012184,
+          "bytes": 16
+        },
+        "code_page": 0,
+        "reserved": 0,
+        "payload": {
+          "rva": 1242888,
+          "location": {
+            "offset": 1013512,
+            "bytes": 20
+          },
+          "sha256": "c53efa8085835ba129c1909beaff8a67b45f50837707f22dfff0f24d8cd26710"
+        }
+      },
+      {
+        "index": 6,
+        "type": {
+          "kind": "id",
+          "id": 14
+        },
+        "name": {
+          "kind": "name",
+          "name": "IDI_MAIN_ICON",
+          "utf16le_hex": "4900440049005f004d00410049004e005f00490043004f004e00",
+          "location": {
+            "offset": 1012280,
+            "bytes": 28
+          }
+        },
+        "language": {
+          "kind": "id",
+          "id": 2057
+        },
+        "entry_locations": [
+          {
+            "offset": 1011752,
+            "bytes": 8
+          },
+          {
+            "offset": 1011880,
+            "bytes": 8
+          },
+          {
+            "offset": 1012072,
+            "bytes": 8
+          }
+        ],
+        "data_entry_location": {
+          "offset": 1012200,
+          "bytes": 16
+        },
+        "code_page": 0,
+        "reserved": 0,
+        "payload": {
+          "rva": 1245760,
+          "location": {
+            "offset": 1016384,
+            "bytes": 34
+          },
+          "sha256": "9488cdfd129078052a203922e874c092d476693cbb6f3500ee282f406407afca"
+        }
+      },
+      {
+        "index": 7,
+        "type": {
+          "kind": "id",
+          "id": 16
+        },
+        "name": {
+          "kind": "id",
+          "id": 1
+        },
+        "language": {
+          "kind": "id",
+          "id": 1033
+        },
+        "entry_locations": [
+          {
+            "offset": 1011760,
+            "bytes": 8
+          },
+          {
+            "offset": 1011904,
+            "bytes": 8
+          },
+          {
+            "offset": 1012096,
+            "bytes": 8
+          }
+        ],
+        "data_entry_location": {
+          "offset": 1012216,
+          "bytes": 16
+        },
+        "code_page": 0,
+        "reserved": 0,
+        "payload": {
+          "rva": 1241696,
+          "location": {
+            "offset": 1012320,
+            "bytes": 880
+          },
+          "sha256": "aa338c278584788729f4fa3a1653628e0ac29339f4e90305aa005990b9737860"
+        }
+      }
+    ],
+    "icon_groups": [
+      {
+        "resource_index": 6,
+        "images": [
+          {
+            "location": {
+              "offset": 1016390,
+              "bytes": 14
+            },
+            "width": 32,
+            "height": 32,
+            "color_count": 0,
+            "reserved": 0,
+            "planes": 1,
+            "bit_count": 8,
+            "declared_bytes": 2216,
+            "resource_id": 3,
+            "candidate_resource_indices": [
+              2
+            ],
+            "same_language_resource_index": 2,
+            "size_matches": true
+          },
+          {
+            "location": {
+              "offset": 1016404,
+              "bytes": 14
+            },
+            "width": 16,
+            "height": 16,
+            "color_count": 16,
+            "reserved": 0,
+            "planes": 1,
+            "bit_count": 4,
+            "declared_bytes": 296,
+            "resource_id": 4,
+            "candidate_resource_indices": [
+              3
+            ],
+            "same_language_resource_index": 3,
+            "size_matches": true
+          }
+        ]
+      }
+    ],
+    "coverage": {
+      "status": "complete",
+      "examined_entries": 21,
+      "resources": 8
+    },
+    "limitations": [
+      "Static PE32/PE32+ type/name/language resource inventory; payloads other than RT_GROUP_ICON remain opaque.",
+      "Icon candidates are resource-table relationships. Language fallback, image decoding and actual shell/window loading are not observed.",
+      "Exact shared byte ranges are retained; non-identical overlapping resource structures or payloads are rejected."
+    ]
+  },
+  "confidence": "observed",
+  "authority": "shipped-artifact",
+  "environment": null,
+  "limitations": [
+    "Static PE32/PE32+ type/name/language resource inventory; payloads other than RT_GROUP_ICON remain opaque.",
+    "Icon candidates are resource-table relationships. Language fallback, image decoding and actual shell/window loading are not observed.",
+    "Exact shared byte ranges are retained; non-identical overlapping resource structures or payloads are rejected."
+  ],
+  "relationship_coverage": null,
+  "locations": [
+    {
+      "kind": "artifact-path",
+      "path": "D:\\Projects\\github\\rocket-mania\\source\\RocketMania.RWG"
+    }
+  ],
+  "evidence_links": []
+}
