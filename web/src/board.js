@@ -50,6 +50,9 @@
       this.connectSoundPlayed = false;
       this.phase = "idle";
       this.burn = null;
+      this.sparks = [];
+      this.tickCount = 0;
+      this.tickAccum = 0;
       this.pendingRemoval = null;
       this.settleTimer = 0;
       this.matches = new Array(this.rows).fill(true);
@@ -93,6 +96,9 @@
       this.drag = null;
       this.phase = "idle";
       this.burn = null;
+      this.sparks = [];
+      this.tickCount = 0;
+      this.tickAccum = 0;
       this.igniteTimer = 0;
       this.connectSoundPlayed = false;
       this.combo = 0;
@@ -206,7 +212,9 @@
       return {
         type: this.pickType(), rot: U.randInt(0, 3), item,
         fallOffset: 0, fallT: 0, fallDur: 0.3, fromRow: r,
-        burn: 0, burnDelay: 0, glow: 0, scale: 1, born: this.time,
+        burn: 0, burnDelay: 0, burnt: false,
+        rotAngle: 0, rotStartTick: 0,
+        glow: 0, scale: 1, born: this.time,
       };
     }
 
@@ -538,9 +546,18 @@
       const t = this.cellAt(c, r);
       if (!t) return false;
       t.rot = (t.rot + (dir < 0 ? 3 : 1)) % 4;
+      // Exact smooth rotation offset from RocketMania.RWG 0x428340: ±PI/2 eased at 100 Hz.
+      t.rotAngle = dir < 0 ? -Math.PI / 2 : Math.PI / 2;
+      t.rotStartTick = this.tickCount || 0;
       t.glow = 1;
       this.flowDirty = true;
       this.computeFlow();
+      // 0x4282a0: rotating a tile during grace cancels the ignition countdown if broken.
+      if (this.phase === "igniting" && !this.ready) {
+        this.phase = "idle";
+        this.igniteTimer = 0;
+        this.connectSoundPlayed = false;
+      }
       const x = C.GRID.x + c * this.tile + this.tile / 2;
       const y = C.GRID.y + r * this.tile + this.tile / 2;
       this.game.fx.spark(x, y, "#ffd24a", 4, 70, { gravity: 60 });
@@ -608,6 +625,12 @@
 
     update(dt) {
       this.time += dt;
+      this.tickAccum = (this.tickAccum || 0) + dt;
+      while (this.tickAccum >= 0.01) {
+        this.tickAccum -= 0.01;
+        this.tickCount = (this.tickCount || 0) + 1;
+        if (this.stepRotations) this.stepRotations();
+      }
       for (let r = 0; r < this.rows; r++) {
         if (this.torchFlash[r] > 0) this.torchFlash[r] -= dt;
       }
@@ -784,8 +807,10 @@
         const t = this.grid[r][c];
         if (!t) continue;
         const d = dist.get(k) || 0;
-        t.burnDelay = 0.12 + d * 0.07;
+        // RocketMania.RWG 0x425ca0: spark travels 1/6 tile per 100 Hz tick (~0.06s/tile).
+        t.burnDelay = d * 0.06;
         t.burn = 0.001;
+        t.burnt = false;
         t.contactDone = false;
         maxDelay = Math.max(maxDelay, t.burnDelay);
         if (t.item) {
@@ -817,6 +842,7 @@
 
       // Bombs blast tiles in circle dr*dr + dc*dc <= 12 (RocketMania.RWG 0x427c50).
       const destroyed = new Set();
+      const pendingBombs = [];
       const radSq = C.BOMB_RADIUS_SQ || 12;
       const rad = Math.ceil(Math.sqrt(radSq));
       for (const b of bombs) {
@@ -837,11 +863,13 @@
               burnSet.add(k);
               t.burnDelay = nd;
               t.burn = 0.001;
+              t.burnt = false;
               t.contactDone = false;
               t.contactKind = null;
               destroyed.add(k);
+              pendingBombs.push({ c, r, delay: nd });
             } else if (t.burnDelay > nd + 0.25) {
-              t.burnDelay = Math.max(0.12, nd);
+              t.burnDelay = Math.max(0.06, nd);
             }
             t.item = null;
             maxDelay = Math.max(maxDelay, t.burnDelay);
@@ -909,9 +937,27 @@
       }
 
       this.burn = {
-        set: burnSet, t: 0, dur: maxDelay + 0.42, done: false,
-        destroyed, launched: n,
+        set: burnSet, t: 0, dur: maxDelay + 0.18, done: false,
+        destroyed, pendingBombs, launched: n,
       };
+      // RocketMania.RWG 0x425b50: spawn live traveling sparks from every lit left-edge pipe.
+      this.sparks = [];
+      let spawnedAny = false;
+      for (let r = 0; r < this.rows; r++) {
+        const t = this.grid[r][0];
+        if (t && burnSet.has("0," + r) && (this.maskOf(t) & 8)) {
+          this.spawnSpark(r, -1, r, 0, false);
+          spawnedAny = true;
+        }
+      }
+      if (!spawnedAny) {
+        // Fallback if a custom test board has no col-0 west opening.
+        for (const k of burnSet) {
+          const [c, r] = k.split(",").map(Number);
+          this.spawnSpark(r, c - 1, r, c, false);
+          break;
+        }
+      }
       this.game.sfx("fuse", { volume: 0.55 });
       this.phase = "burning";
     }
@@ -920,22 +966,28 @@
       const b = this.burn;
       if (!b) { this.phase = "idle"; return; }
       b.t += dt;
-      let all = true;
-      for (const k of b.set) {
-        const [c, r] = k.split(",").map(Number);
-        const t = this.grid[r][c];
-        if (!t) continue;
-        if (b.t > t.burnDelay) {
-          if (!t.contactDone) {
-            t.contactDone = true;
-            this.contactItem(t, c, r);
+      // Advance live traveling sparks (normal 0.06s/tile, dead-end overshoot 0.03s).
+      if (this.updateSparks) this.updateSparks(dt);
+      // Trigger bomb-blast ring tiles once their fuse delay elapses.
+      let pendingLeft = 0;
+      if (b.pendingBombs) {
+        for (let i = b.pendingBombs.length - 1; i >= 0; i--) {
+          const pb = b.pendingBombs[i];
+          if (b.t >= pb.delay) {
+            b.pendingBombs.splice(i, 1);
+            const t = this.grid[pb.r][pb.c];
+            if (t) {
+              t.burnt = true;
+              t.burn = 0.65;
+              this.game.fx.smoke(C.GRID.x + pb.c * this.tile + 21, C.GRID.y + pb.r * this.tile + 21, "rgba(255,190,90,.3)", 2);
+            }
+          } else {
+            pendingLeft++;
           }
-          t.burn = Math.min(1, (b.t - t.burnDelay) / 0.32);
-          this.game.fx.smoke(C.GRID.x + c * this.tile + 21, C.GRID.y + r * this.tile + 21, "rgba(255,190,90,.25)", 1);
         }
-        if (t.burn < 1) all = false;
       }
-      if (b.t >= b.dur && all) {
+      // RocketMania.RWG 0x426f40 + 0x425490: wait until ALL sparks (including dead-end overshoots) finish.
+      if (this.sparks.length === 0 && pendingLeft === 0) {
         this.finishBurn();
       }
     }
@@ -952,6 +1004,7 @@
         }
       }
       this.burn = null;
+      this.sparks = [];
       this.applyGravity(this.game.mode !== "arcade");
       this.computeFlow();
       this.phase = "settling";

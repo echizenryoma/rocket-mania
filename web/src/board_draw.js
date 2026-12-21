@@ -90,10 +90,13 @@
       for (let r = 0; r < this.rows; r++) {
         for (let c = 0; c < this.cols; c++) {
           const t = this.grid[r][c];
-          if (!t || !t.item || t.burn >= 0.55) continue;
+          if (!t || !t.item || t.burnt) continue;
           this.drawItem(ctx, assets, t, c, r);
         }
       }
+
+      // Live traveling ignition sparks (RocketMania.RWG 0x41d670 case 4)
+      this.drawSparks(ctx, assets);
 
       // Bonus coins pop upward and fade; they are already banked.
       for (const coin of this.coinPops) {
@@ -134,19 +137,19 @@
       ctx.restore();
     },
 
-    drawPipeAt(ctx, assets, t, x, y, scale) {
+    drawPipeAt(ctx, assets, t, x, y, scale, sheetOverride) {
       const flow = t.flow || 0;
-      const burning = t.burn > 0 && t.burn < 1;
-      // The original tints fuse by source: yellow on the match (left) side,
-      // red on the rocket (right) side. A fully connected path splits where
-      // the two waves meet, so the ready circuit reads left→right.
+      // RocketMania.RWG 0x41e770 & 0x42bdb0 exact slot mapping:
+      // idle = white (+0x610), match-only = orange (+0x600), match+rocket = gold (+0x5fc),
+      // rocket-only = red (+0x608), grace/unburnt = blue (+0x5f8), burnt = green (+0x60c).
       const matchSide = (t.dMatch || 0) <= (t.dRocket || 0);
-      let sheet = "pipes_white";
+      let sheet = sheetOverride || "pipes_white";
       let gold = false;
-      if (burning) sheet = "pipes_orange";
-      else if (flow === 1) { sheet = "pipes_gold"; gold = true; }
-      else if (flow === 2) sheet = "pipes_red";
-      else if (flow === 3) { sheet = matchSide ? "pipes_gold" : "pipes_red"; gold = matchSide; }
+      if (!sheetOverride) {
+        if (flow === 1) sheet = "pipes_orange";
+        else if (flow === 2) sheet = "pipes_red";
+        else if (flow === 3) { sheet = matchSide ? "pipes_gold" : "pipes_red"; gold = matchSide; }
+      }
       const img = assets.get(sheet);
       const row = TYPE_ROW[t.type] || 0;
       const col = FRAME_COL[t.rot % 4];
@@ -163,12 +166,12 @@
       if (U.isImgValid(img)) {
         U.drawFrameSafe(ctx, img, col * 42, row * 42, 42, 42, dx, dy, size, size);
       } else {
-        this.drawVectorPipe(ctx, t, x, y, scale || 1, flow);
+        this.drawVectorPipe(ctx, t, x, y, scale || 1, flow, sheetOverride);
       }
-      if (flow === 3 && gold && !burning) {
+      if (flow === 3 && gold && !sheetOverride && this.phase !== "burning") {
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        ctx.globalAlpha = 0.18 + 0.12 * Math.sin(this.time * 6 + x);
+        ctx.globalAlpha = 0.14 + 0.1 * Math.sin(this.time * 6 + x);
         ctx.fillStyle = "#ffe28a";
         U.roundRect(ctx, x + 2, y + 2, this.tile - 4, this.tile - 4, 6);
         ctx.fill();
@@ -176,13 +179,15 @@
       }
     },
 
-    drawVectorPipe(ctx, t, x, y, scale, flow) {
+    drawVectorPipe(ctx, t, x, y, scale, flow, sheetOverride) {
       const ts = this.tile * scale;
       const cx = x + ts / 2, cy = y + ts / 2;
       const m = this.maskOf(t);
-      const color = flow === 3
-        ? ((t.dMatch || 0) <= (t.dRocket || 0) ? "#ffd24a" : "#ff4d4d")
-        : flow === 1 ? "#ffd24a" : flow === 2 ? "#ff4d4d" : "#f3efe2";
+      const color = sheetOverride === "pipes_green" ? "#4ee36b"
+        : sheetOverride === "pipes_white" ? "#f3efe2"
+        : flow === 3
+          ? ((t.dMatch || 0) <= (t.dRocket || 0) ? "#ffd24a" : "#ff4d4d")
+          : flow === 1 ? "#ff9a2e" : flow === 2 ? "#ff4d4d" : "#f3efe2";
       ctx.save();
       ctx.strokeStyle = color;
       ctx.lineWidth = 8 * scale;
@@ -203,26 +208,72 @@
       const x = C.GRID.x + c * this.tile + (this.danger && this.grid[0][c] ? (Math.floor(Math.random() * 3) - 1) : 0);
       let y = C.GRID.y + r * this.tile;
       if (t.fallOffset > 0) y -= t.fallOffset;
-      if (t.burn > 0) {
-        if (t.burn >= 1) return;
+
+      // Smooth tile rotation rendering (RocketMania.RWG 0x41e630: |angle| >= 0.005).
+      if (Math.abs(t.rotAngle || 0) >= 0.005) {
+        const cx = x + this.tile / 2, cy = y + this.tile / 2;
         ctx.save();
-        ctx.globalAlpha = Math.max(0, 1 - t.burn * 0.9);
+        ctx.translate(cx, cy);
+        ctx.rotate(t.rotAngle);
+        this.drawPipeAt(ctx, assets, t, -this.tile / 2, -this.tile / 2, 1, "pipes_white");
+        ctx.restore();
+        return;
       }
-      this.drawPipeAt(ctx, assets, t, x, y, 1);
-      if (t.burn > 0) {
-        // Flame travelling along the burning fuse.
-        const fw = 50, fh = 60;
-        const flame = assets.get("matchflame");
-        const frame = Math.floor((this.time * 18 + c * 2 + r) % 10);
-        if (U.isImgValid(flame)) {
+
+      // Grace window flash (0.66s): keep warm connected fuse colors (no blue path)
+      // with a linear additive glow ramp as ignition approaches.
+      if (this.phase === "igniting" && t.flow === 3) {
+        const grace = C.BURN_GRACE || 0.66;
+        const k = U.clamp(1 - Math.max(0, this.igniteTimer) / grace, 0, 1);
+        this.drawPipeAt(ctx, assets, t, x, y, 1);
+        if (k > 0.01) {
           ctx.save();
           ctx.globalCompositeOperation = "lighter";
-          ctx.globalAlpha = 0.85 * (1 - t.burn * 0.4);
-          U.drawFrameSafe(ctx, flame, frame * fw, 0, fw, fh,
-            x + this.tile / 2 - 16, y + this.tile / 2 - 26, 32, 40);
+          ctx.globalAlpha = k * 0.42;
+          this.drawPipeAt(ctx, assets, t, x, y, 1, "pipes_white");
           ctx.restore();
         }
-        ctx.restore();
+        return;
+      }
+
+      // Burning phase: unburnt tiles keep warm connected colors (no blue path);
+      // burnt tiles turn green (+0x60c) until all sparks finish.
+      if (this.phase === "burning" && t.burn > 0) {
+        if (t.burnt) {
+          this.drawPipeAt(ctx, assets, t, x, y, 1, "pipes_green");
+        } else {
+          this.drawPipeAt(ctx, assets, t, x, y, 1);
+        }
+        return;
+      }
+
+      this.drawPipeAt(ctx, assets, t, x, y, 1);
+    },
+
+    drawSparks(ctx, assets) {
+      // Exact traveling spark rendering from RocketMania.RWG 0x41d670 case 4:
+      // additive matchflame.png picking a random frame (0..9) every draw.
+      if (!this.sparks || !this.sparks.length) return;
+      const flame = assets.get("matchflame");
+      const fw = 50, fh = 60;
+      for (const sp of this.sparks) {
+        if (U.isImgValid(flame)) {
+          const frame = Math.floor(Math.random() * 10);
+          const w = sp.overshoot ? 30 : 38;
+          const h = sp.overshoot ? 36 : 46;
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = sp.overshoot ? 0.85 : 1;
+          U.drawFrameSafe(ctx, flame, frame * fw, 0, fw, fh,
+            sp.x - w * 0.5, sp.y - h * 0.58, w, h);
+          ctx.restore();
+        } else {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.fillStyle = "#ffe27a";
+          ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.overshoot ? 5 : 7, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
       }
     },
 
@@ -295,18 +346,29 @@
       }
       const img = assets.get(ITEM_SPRITES[item.kind]);
       const glow = assets.get("coinglow");
+      const tick = this.tickCount || Math.floor(this.time * 100);
+      let itemScale = 1;
+      // Exact idle scale pulses from RocketMania.RWG 0x41d670:
+      if (item.kind === "bomb" && (tick % 800) < 50) {
+        itemScale = 1 + 0.36 * Math.sin(((tick % 800) / 50) * Math.PI);
+      } else if (item.kind === "clock" && (tick % 800) < 100) {
+        itemScale = 1 + 0.15 * Math.sin((tick % 800) * 0.004 * 47.1238898025);
+      }
       ctx.save();
       if (glow && (item.kind.startsWith("gem") || item.kind.startsWith("coin"))) {
+        const phase = (Math.floor(x / 10) + Math.floor(y / 10) + tick) % 800;
+        const glint = phase < 101 ? Math.sin(phase * 0.01 * Math.PI) : 0;
         ctx.globalCompositeOperation = "lighter";
-        ctx.globalAlpha = 0.45 + 0.15 * Math.sin(this.time * 4 + c);
+        ctx.globalAlpha = 0.35 + 0.12 * Math.sin(this.time * 4 + c) + glint * 0.5;
         U.drawImageSafe(ctx, glow, x - 25, y - 25, 50, 50);
         ctx.globalCompositeOperation = "source-over";
         ctx.globalAlpha = 1;
       }
       if (U.isImgValid(img)) {
-        U.drawImageSafe(ctx, img, x - 17, y - 17 + bob, 34, 34);
+        const s = 34 * itemScale;
+        U.drawImageSafe(ctx, img, x - s / 2, y - s / 2 + bob, s, s);
       } else {
-        ctx.fillStyle = "#ffd24a"; ctx.beginPath(); ctx.arc(x, y, 12, 0, 6.28); ctx.fill();
+        ctx.fillStyle = "#ffd24a"; ctx.beginPath(); ctx.arc(x, y, 12 * itemScale, 0, 6.28); ctx.fill();
       }
       ctx.restore();
     },
@@ -335,9 +397,13 @@
         }
         const flame = assets.get("matchflame");
         if (U.isImgValid(flame)) {
-          const frame = Math.floor((this.time * 18 + r * 1.3) % 10);
+          // Exact frame formula from RocketMania.RWG 0x41ec20 (additive blending)
+          const tick = this.tickCount || Math.floor(this.time * 100);
+          const yi = Math.floor(cy);
+          const frame = ((Math.floor((tick % 100) / 10) + (yi % 7) + (yi % 5) + (yi % 3)) % 10 + 10) % 10;
           const scale = (lit ? 1 : 0.82) * (1 + flash * 0.16);
           ctx.save();
+          if (lit) ctx.globalCompositeOperation = "lighter";
           ctx.globalAlpha = lit ? 1 : 0.35;
           U.drawFrameSafe(ctx, flame, frame * fw, 0, fw, fh,
             cx - 20 * scale, cy - 24 * scale, 40 * scale, 48 * scale);

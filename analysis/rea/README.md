@@ -143,6 +143,22 @@ registered by another mechanism.
 | `procedure_pseudo_code` `0x428ca0` | `ev_230317fad387b5c8775e969fda9949217e46aa4bf85918ec304d2f3b3c347dc1` | `GetRank` (27 ranks from `0x4c7848` & `0x4e62e8`) |
 | `procedure_pseudo_code` `0x42ae10` | `ev_4697cd45e1402dcaae076f61b9e9d078a455d79a31ade8e772fdbea01a11a6ba` | `SelectUpgrades` (priority `[4,5,3,6,2,7,1,8,0]`, balanced cap) |
 | `procedure_pseudo_code` `0x401010` | `ev_ce0872c4079e899996669728876058ca6c26262ca0416274a9538798e3512555` | `BuyRocketsWidget` (5 coins/upgrade, 500 pts/leftover coin) |
+| `procedure_pseudo_code` `0x425b50` | `ev_8e1804db792abfaedf2b389ae84a9618b54203ca556ea3ace5b6cbfb6ea77374` | `StartBurn` (spawns sparks for lit col-0 west-open tiles, plays sfx `0x18`) |
+| `procedure_pseudo_code` `0x425ca0` | `ev_58c654831f02135494e4e207ee6e2b397e3a6e26bc6e8647883693056b12476e` | `SpawnSpark` (`1/6`/tick normal, `1/3`/tick overshoot, marks burnt immediately) |
+| `procedure_pseudo_code` `0x424730` | (retained `scratch/update_entities.c`) | `UpdateEntities` (spark BFS traversal, dead-end overshoot, bomb/clock/match pickup) |
+| `procedure_pseudo_code` `0x4282a0` | `ev_c640fc9fd1e6e2bab508cd2d7ea59a86bd961d03db5d99dd51cbf8b438c0e366` | `CancelGrace` (rotations during grace clear `state==4` if disconnected) |
+| `procedure_pseudo_code` `0x426370` | `ev_c83a2a059dfa58920efdcd4470b735e8a4a82713f1e450ce8917243a94e71aac` | `UpdateTiles` (smooth rotation `±PI/2` eased at `(elapsed+1)*0.025`/tick) |
+| `procedure_pseudo_code` `0x41e630` | `ev_d0720ad67302141a119b5dc6c5dcef8dcb1b7d11788d708499c2bc82ffe4cd7b` | `DrawRotatedTile` (draws rotating pipe centered while `|angle| >= 0.005`) |
+| `procedure_pseudo_code` `0x41e770` | (disasm step 314) | `DrawTile` (grace `white -> blue` alpha ramp, `blue` unburnt / `green` burnt) |
+| `procedure_pseudo_code` `0x41ec20` | `ev_cbe57ac89c628d63583c5af185093e6e857ac6541e45cff1bf498d146d2c1bc0` | `DrawMatchFlame` (additive `matchflame`, deterministic frame mod 10) |
+| `procedure_pseudo_code` `0x41d670` | (retained `scratch/draw_entity_over.c`) | `DrawEntityOver` (spark random frame `rand()%10`, bomb/clock/coin idle pulses) |
+| `procedure_pseudo_code` `0x41d420` | `ev_81881ec80977ccc3355966a9dd297385d430b7a66ca9a19ea7dcb44eac5bd37e` | `DrawEntityUnder` (explosion strip & puff sprite animation) |
+| `procedure_pseudo_code` `0x425a80` | `ev_44719f76ce45c041da05f8a9c417eef883d58e663a99183ac6e06e95f4793a1e` | `LaunchRocketEntity` (lerp `(+200,-200)` at `0.015`/tick, emitter type 3 at `(-10,+45)`) |
+| `procedure_pseudo_code` `0x422df0` | `ev_f31fbff7dbf3801e7ab003d5d73615c28382871eaeff0672203ae5158637db75` | `RocketFireworkBurst` (tier-specific particle presets `0..8`) |
+| `procedure_pseudo_code` `0x4172f0` | `ev_0d31a09ff27ccf2814c6efef88fb763f1d12e9538cfd6d38d2d466b2cfda9a24` | `ParticleEmitter::ctor` (presets `0..23`) |
+| `procedure_pseudo_code` `0x42bdb0` | `ev_024770b04ecd5df058109ac6cca7864ebee03a74b5b8ca98091cbdfaea286222` | `LoadingThreadProc` (7 HSV hue-shifted pipe tables generated from `pipes.png`) |
+| `read_bytes` `0x4c4cf0` | `ev_6c00b855defd7140f077d6c3d830b253ac44d7c099e6832620a0faf8df2bfb71` | Spark overshoot fraction `0.5` (`0x3fe0000000000000`) |
+| `read_bytes` `0x4c7a88` | `ev_554e70e8a985e55a6a47c269f8697fda6481fbdbd493f70e4cd9caf7db3f1e3a` | Grace alpha step `1/66 = 0.0151515…` |
 
 ## Conclusions
 

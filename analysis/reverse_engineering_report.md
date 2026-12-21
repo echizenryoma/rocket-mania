@@ -304,3 +304,22 @@ analyzed (base `0x400000`, 3,881 procedures, 2,251 strings) and MSVC RTTI vtable
 - `analysis/check_i18n.py`: 202 `en` keys, 110 used, `0` missing.
 - `node --check` on all edited JS modules: pass.
 - Automated Node unit suite covering 42 assertions across every restored table and formula: **42/42 PASSED**.
+
+## 13. Ignition, Spark Traversal & Burn Animation RE & Restoration (2026-12-21)
+
+Using the same Ghidra 12.2 session on `source/RocketMania.RWG`, the full ignition and burn animation
+pipeline was decompiled (`0x42bdb0`, `0x41e770`, `0x41e630`, `0x41ec20`, `0x41d670`, `0x41d420`,
+`0x425b50`, `0x425ca0`, `0x424730`, `0x425490`, `0x426370`, `0x4282a0`, `0x425a80`, `0x422df0`,
+`0x4172f0`).
+
+| Effect | Original `RocketMania.RWG` (Ghidra 12.2) | Web Port Implementation |
+|---|---|---|
+| 7 pipe color sheets (`0x42bdb0`) | Generated in HSV from `pipes.png`: `blue` (`+0x5f8`, orig), `gold` (`+0x5fc`, `45.75°`), `orange` (`+0x600`, `28.75°`), `red` (`+0x604`, `0.25°`), `red2` (`+0x608`, `337.25°`), `green` (`+0x60c`, `100°`), `white` (`+0x610`, grayscale) | Mapped directly to `pipes_*.png` in `board_draw.js` |
+| Grace window flash (`0x41e770`, `0x425410`) | `0.66 s` (66 ticks): `pipes_white` base + `pipes_blue` overlay fading linearly `alpha = (1 - graceLeft/0.66) * 255` | **Adapted** (no blue path per user preference: keeps warm gold/red + linear additive white glow ramp) |
+| Smooth rotation (`0x428340`, `0x426370`, `0x41e630`) | `±π/2` initial offset, quadratic ease-in `(elapsed+1)*0.025`/tick @ 100 Hz; grace cancels if disconnected (`0x4282a0`) | **Restored** (`board.js`, `board_burn.js`, `board_draw.js`) |
+| Traveling spark (`0x425b50`, `0x425ca0`, `0x424730`) | Spawns at every lit col-0 west-open tile; travels `1/6` tile/tick (`0.06 s/tile`), marks destination `burnt` immediately & collects items | **Restored** (`board.js`, `board_burn.js`) |
+| Dead-end overshoot spark (`0x424730`, `0x4c4cf0`) | Disconnected/border/already-burnt exits spawn `0.5`-tile overshoot spark at `1/3` tile/tick (`0.03 s`) | **Restored** (`board_burn.js`) |
+| Burnt pipe state & clear (`0x41e770`, `0x425490`) | Unburnt wave = `pipes_blue`, burnt = `pipes_green` (stays visible, no individual fade); ALL wave tiles clear simultaneously when `sparks.length === 0` | **Adapted** (unburnt keeps warm gold/red instead of blue; burnt = `pipes_green`; simultaneous clear restored) |
+| Spark & match flame sprites (`0x41d670`, `0x41ec20`) | Additive `matchflame.png`; sparks pick `rand()%10` every draw, left rail uses `(((tick%100)/10)+(y%7)+(y%5)+(y%3))%10` | **Restored** (`board_draw.js`) |
+| Idle item pulses (`0x41d670`) | Coin glint every `800` ticks (`101`-tick sin), Bomb `+36%` pulse (`50/800`), Clock `+15%` pulse (`100/800`) | **Restored** (`board_draw.js`) |
+| Rocket flight (`0x425a80`, `0x422df0`) | Linear lerp `(x,y) -> (x+200,y-200)` at `0.015`/tick (`~0.667 s`), exhaust at `(-10, +45)` | **Restored** (`fx.js`) |

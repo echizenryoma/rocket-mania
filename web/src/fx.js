@@ -90,10 +90,14 @@
     }
 
     launchRocket(fromX, fromY, size, sprite, angle, onApex) {
+      // Exact flight path from RocketMania.RWG 0x425a80:
+      // lerp (x, y) -> (x + 200, y - 200) at 0.015/tick @ 100 Hz (~0.667s).
       this.rockets.push({
-        x: fromX, y: fromY, vx: Math.cos(angle || -1.1) * 70,
-        vy: Math.sin(angle || -1.1) * 70 - U.rand(170, 220),
-        size: size || 64, sprite, t: 0, life: 2.4, apexY: U.rand(40, 150),
+        sx: fromX, sy: fromY,
+        tx: fromX + 200, ty: fromY - 200,
+        x: fromX, y: fromY,
+        size: size || 64, sprite, t: 0, progress: 0,
+        speed: 1.5, // 0x3f8eb851eb851eb8 = 0.015 per 100 Hz tick
         onApex, fired: false, trail: 0,
       });
     }
@@ -126,20 +130,25 @@
       for (let i = this.rockets.length - 1; i >= 0; i--) {
         const r = this.rockets[i];
         r.t += dt;
-        r.vy += 120 * dt;
-        r.x += r.vx * dt;
-        r.y += r.vy * dt;
-        r.vx *= 0.995;
+        r.progress += r.speed * dt;
+        const p = Math.min(1, r.progress);
+        r.x = r.sx + (r.tx - r.sx) * p;
+        r.y = r.sy + (r.ty - r.sy) * p;
         r.trail += dt;
-        if (r.trail > 0.03) {
+        if (r.trail > 0.025) {
           r.trail = 0;
-          this.spark(r.x, r.y + r.size * 0.4, "#ffc46b", 1, 30, { gravity: 40, up: 40 });
+          // 0x425a80 exhaust emitter attached at (x - 10, y + 45)
+          const ex = r.x - 10, ey = r.y + r.size * 0.45;
+          this.spark(ex, ey, "#ffc46b", 2, 45, { angle: Math.PI * 0.72, gravity: 40, up: 0 });
+          this.smoke(ex, ey, "rgba(235,230,215,0.28)", 1);
         }
-        if (!r.fired && (r.vy >= 0 || r.y < r.apexY)) {
-          r.fired = true;
-          if (r.onApex) { try { r.onApex(); } catch (e) {} }
+        if (r.progress >= 1) {
+          if (!r.fired) {
+            r.fired = true;
+            if (r.onApex) { try { r.onApex(); } catch (e) {} }
+          }
+          this.rockets.splice(i, 1);
         }
-        if (r.t > r.life) this.rockets.splice(i, 1);
       }
     }
 

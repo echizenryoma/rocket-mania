@@ -1,9 +1,22 @@
-/* Burn helpers mixin: source-distance wave and item contact feedback */
+/* Burn helpers mixin: source-distance wave, live spark traversal, smooth rotation, item contact */
 (function () {
   "use strict";
   const RM = (window.RM = window.RM || {});
   const C = RM.CONFIG;
   const DIRS = [1, 2, 4, 8];
+  const DIR_VEC = [
+    { dc: 0, dr: -1, out: 1, inn: 4 },
+    { dc: 1, dr: 0,  out: 2, inn: 8 },
+    { dc: 0, dr: 1,  out: 4, inn: 1 },
+    { dc: -1, dr: 0, out: 8, inn: 2 },
+  ];
+
+  // Exact constants decoded from RocketMania.RWG 0x425ca0 & 0x4c4cf0 (100 Hz tick base)
+  const SPARK_RATE_NORMAL = 16.6666;     // 0x3fc5554fbdad7519 (~1/6 per tick -> 0.06s/tile)
+  const SPARK_RATE_OVERSHOOT = 33.3332;  // 0x3fd5554fbdad7519 (~1/3 per tick -> 0.03s)
+  const SPARK_OVERSHOOT_FRAC = 0.5;      // 0x4c4cf0 = 0.5 tile length
+  const ROT_ACCEL_PER_TICK = 0.025;      // 0x426370: quadratic ease-in per 100 Hz tick
+  const HALF_PI = 1.57079632675;
 
   function opposite(d) {
     if (d === 1) return 4;
@@ -61,6 +74,95 @@
         if (!dist.has(k)) dist.set(k, max + 1);
       }
       return dist;
+    },
+
+    stepRotations() {
+      // Exact quadratic ease-in from RocketMania.RWG 0x426370 at 100 Hz.
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const t = this.grid[r][c];
+          if (!t || !t.rotAngle) continue;
+          const elapsed = (this.tickCount || 0) - (t.rotStartTick || 0);
+          const step = (elapsed + 1) * ROT_ACCEL_PER_TICK;
+          if (t.rotAngle > 0) {
+            t.rotAngle -= step;
+            if (t.rotAngle < 0 || t.rotAngle > HALF_PI) t.rotAngle = 0;
+          } else {
+            t.rotAngle += step;
+            if (t.rotAngle > 0 || t.rotAngle < -HALF_PI) t.rotAngle = 0;
+          }
+        }
+      }
+    },
+
+    spawnSpark(prevR, prevC, r, c, overshoot) {
+      // Exact spark entity from RocketMania.RWG 0x425ca0 (type=6, subtype=4).
+      const ts = this.tile;
+      const sx = C.GRID.x + prevC * ts + ts / 2;
+      const sy = C.GRID.y + prevR * ts + ts / 2;
+      const txFull = C.GRID.x + c * ts + ts / 2;
+      const tyFull = C.GRID.y + r * ts + ts / 2;
+      const tx = overshoot ? sx + (txFull - sx) * SPARK_OVERSHOOT_FRAC : txFull;
+      const ty = overshoot ? sy + (tyFull - sy) * SPARK_OVERSHOOT_FRAC : tyFull;
+      const sp = {
+        prevR, prevC, r, c,
+        sx, sy, tx, ty,
+        x: sx, y: sy,
+        progress: 0,
+        speed: overshoot ? SPARK_RATE_OVERSHOOT : SPARK_RATE_NORMAL,
+        overshoot: !!overshoot,
+      };
+      this.sparks.push(sp);
+      if (!overshoot && r >= 0 && r < this.rows && c >= 0 && c < this.cols) {
+        const t = this.grid[r][c];
+        if (t && !t.burnt) {
+          // 0x425ca0: mark destination tile burnt immediately upon spark spawn & collect item!
+          t.burnt = true;
+          t.burn = 0.65;
+          if (!t.contactDone) {
+            t.contactDone = true;
+            this.contactItem(t, c, r);
+          }
+        }
+      }
+      return sp;
+    },
+
+    updateSparks(dt) {
+      // Exact traversal logic from RocketMania.RWG 0x424730 (case subtype == 4).
+      if (!this.sparks || !this.sparks.length) return;
+      const stepDt = Math.min(dt, 0.05);
+      const count = this.sparks.length;
+      for (let i = count - 1; i >= 0; i--) {
+        const sp = this.sparks[i];
+        sp.progress += sp.speed * stepDt;
+        const p = Math.min(1, sp.progress);
+        sp.x = sp.sx + (sp.tx - sp.sx) * p;
+        sp.y = sp.sy + (sp.ty - sp.sy) * p;
+        if (sp.progress < 1) continue;
+        // Spark reached destination: remove it and propagate if not overshoot.
+        this.sparks.splice(i, 1);
+        if (sp.overshoot) continue;
+        const t = (sp.r >= 0 && sp.r < this.rows && sp.c >= 0 && sp.c < this.cols)
+          ? this.grid[sp.r][sp.c] : null;
+        if (!t) continue;
+        const m = this.maskOf(t);
+        for (const d of DIR_VEC) {
+          if (!(m & d.out)) continue;
+          const nr = sp.r + d.dr;
+          const nc = sp.c + d.dc;
+          if (nr === sp.prevR && nc === sp.prevC) continue;
+          const inBounds = nr >= 0 && nr < this.rows && nc >= 0 && nc < this.cols;
+          const nt = inBounds ? this.grid[nr][nc] : null;
+          const inWave = this.burn && this.burn.set.has(nc + "," + nr);
+          if (nt && !nt.burnt && inWave && (this.maskOf(nt) & d.inn)) {
+            this.spawnSpark(sp.r, sp.c, nr, nc, false);
+          } else {
+            // 0x424730: disconnected / boundary / already-burnt exit spawns 0.5-tile overshoot spark.
+            this.spawnSpark(sp.r, sp.c, nr, nc, true);
+          }
+        }
+      }
     },
 
     contactItem(t, c, r) {
