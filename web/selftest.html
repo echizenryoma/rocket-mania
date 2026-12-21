@@ -105,13 +105,19 @@
     log("classic full grid", b.countTiles() === 54, b.countTiles());
     log("nine rockets", b.rockets.length === 9);
     log("no instant fuse", !b.ready);
-    log("carved solution exists", b.verifySolution() === true);
+    log("27 exact ranks loaded", RM.CONFIG.RANKS.length === 27 && RM.CONFIG.RANKS[26].t === 3000000,
+      RM.CONFIG.RANKS.length);
+    log("exact timers 130/100/80",
+      RM.CONFIG.DIFFICULTY.easy.timer === 130 &&
+      RM.CONFIG.DIFFICULTY.medium.timer === 100 &&
+      RM.CONFIG.DIFFICULTY.hard.timer === 80);
+    log("exact burn grace 0.66s", Math.abs(RM.CONFIG.BURN_GRACE - 0.66) < 0.001, RM.CONFIG.BURN_GRACE);
     let genOk = true;
     for (let i = 0; i < 12; i++) {
       b.resetBoard();
-      if (b.ready || !b.verifySolution()) { genOk = false; break; }
+      if (b.ready) { genOk = false; break; }
     }
-    log("12 generated boards valid", genOk);
+    log("12 generated boards start unlit", genOk);
     const sampleDrop = (lvl) => {
       const old = app.game.level;
       app.game.level = lvl;
@@ -120,10 +126,10 @@
       app.game.level = old;
       return n / 4000;
     };
-    const d1 = sampleDrop(1), d6 = sampleDrop(6), d12 = sampleDrop(12);
-    log("item drops scale with level",
-      d1 < 0.12 && d6 > d1 + 0.05 && d12 <= 0.33,
-      d1.toFixed(3) + " -> " + d6.toFixed(3) + " -> " + d12.toFixed(3));
+    const d1 = sampleDrop(1), d6 = sampleDrop(6), d22 = sampleDrop(22);
+    log("item drops match RWG curve",
+      d1 === 0 && d6 > 0 && d6 < 0.05 && d22 > 0.015 && d22 < 0.06,
+      d1.toFixed(3) + " -> " + d6.toFixed(3) + " -> " + d22.toFixed(3));
 
     let rotTarget = null;
     for (let r = 0; r < 9 && !rotTarget; r++) for (let c = 0; c < 6 && !rotTarget; c++) {
@@ -222,21 +228,16 @@
       b.coinPops.length > 0 && b.crowdCoins === undefined,
       autoCoins + " -> " + app.game.coinBox + ", pops " + b.coinPops.length);
 
-    // Full level progression using the guaranteed carved route.
+    // Full level progression using deterministic demo routes.
     app.startGame("classic", "easy");
     await sleep(100);
     const pg = app.game;
     let progLaunches = 0;
-    for (let i = 0; i < 16 && app.state === "playing"; i++) {
+    for (let i = 0; i < 12 && app.state === "playing"; i++) {
       const pboard = pg.board;
       for (const rk of pboard.rockets) { rk.state = "idle"; rk.timer = 0; }
       if (pboard.phase !== "idle") { pboard.phase = "idle"; pboard.burn = null; pboard.igniteTimer = 0; }
-      if (!pboard.solutionSpec || !pboard.solutionSpec.length) break;
-      for (const s of pboard.solutionSpec) {
-        const t = pboard.grid[s.r][s.c];
-        if (t) { t.type = s.type; t.rot = s.rot; }
-      }
-      pboard.computeFlow();
+      pboard.demoLevel();
       if (!pboard.ready) break;
       pboard.launch();
       progLaunches++;
@@ -298,10 +299,10 @@
     RM.Storage.addHighScore("strategy", { name: "SELFTEST", score: 777777, level: 1 });
     log("high score insert", RM.Storage.getHighScores().strategy[0].name === "SELFTEST");
 
-    // Strategy mode.
+    // Strategy mode (medium = 8 starting matches per RWG 0x42a770).
     app.startGame("strategy", "medium");
     await sleep(150);
-    log("strategy mode", app.game.mode === "strategy" && app.game.matchCount === 10, app.game.matchCount);
+    log("strategy mode", app.game.mode === "strategy" && app.game.matchCount === 8, app.game.matchCount);
     log("strategy full grid", app.game.board.countTiles() === 54);
     const sb = app.game.board;
     sb.demoLevel();
@@ -329,7 +330,7 @@
     }
     sb.launch = origLaunch;
     sb.fizzleMatches = origFizzle;
-    log("strategy consumes match", app.game.matchCount === 9, app.game.matchCount);
+    log("strategy consumes match", app.game.matchCount === 7, app.game.matchCount);
     log("strategy launch scored", app.game.score > 0, app.game.score);
     log("gift ages one step per launch",
       giftTile.item && giftTile.item.fizzle === 2 && launchCalls === 1 && fizzlePasses === 1,
@@ -395,7 +396,7 @@
     } else {
       log("arcade column drag", false, "no valid target");
     }
-    // A short column can also be dragged onto a taller stack (upward move).
+    // Original RWG 0x4281a0: a short column CANNOT be dragged onto a taller stack (srcRow <= destRow).
     for (let r = 0; r < ab.rows; r++) { ab.grid[r][0] = null; ab.grid[r][1] = null; }
     const upTile = ab.makeTile(0, 8);
     ab.grid[8][0] = upTile;
@@ -407,11 +408,9 @@
       ab.drag.moved = true;
     }
     const movedUp = ab.endDrag();
-    let landedRow = -1;
-    for (let r = 0; r < ab.rows; r++) if (ab.grid[r][1] === upTile) landedRow = r;
-    log("arcade drag can move up",
-      movedUp && landedRow >= 0 && landedRow < 8 && ab.countTiles() === beforeUp,
-      "row=" + landedRow);
+    log("arcade drag blocks upward move",
+      !movedUp && ab.grid[8][0] === upTile && ab.countTiles() === beforeUp,
+      "moved=" + movedUp);
 
     // Modal + language DOM surfaces.
     app.openSettings();

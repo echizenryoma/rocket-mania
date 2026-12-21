@@ -61,7 +61,7 @@
       this.combo = 0;
       this.sessionTime = 0;
       this.ambientTimer = 1.2;
-      this.matchCount = this.modeCfg.startMatches || 0;
+      this.matchCount = this.mode === "strategy" ? (this.diff.startMatches || 10) : 0;
       this.timeMax = this.calcTimer();
       this.timeLeft = this.timeMax;
       this.freezeTime = 0;
@@ -82,12 +82,15 @@
 
     calcTarget() {
       if (this.mode === "strategy") return 999999;
-      return this.modeCfg.baseTarget + (this.level - 1) * this.modeCfg.targetStep;
+      // RocketMania.RWG 0x42a750: min(49, level0 + 10) == min(49, level + 9)
+      const cap = this.modeCfg.maxTarget || 49;
+      return Math.min(cap, this.modeCfg.baseTarget + (this.level - 1) * this.modeCfg.targetStep);
     }
 
     calcTimer() {
       if (!this.modeCfg.timer) return 0;
-      return Math.max(75, this.diff.timer - (this.level - 1) * 2);
+      // RocketMania.RWG 0x42a770: constant per difficulty (130 / 100 / 80 s)
+      return this.diff.timer;
     }
 
     setupDemo() {
@@ -236,9 +239,14 @@
     }
 
     addFreeze(seconds) {
-      this.freezeTime = Math.min(30, this.freezeTime + (seconds || 0));
+      // RocketMania.RWG 0x424730: clock adds 1000 ticks (10s), stackable; shows
+      // "Time Frozen!" only when remaining freeze < 6s (1000 - freeze > 400).
+      const showMsg = this.freezeTime < 6;
+      this.freezeTime += (seconds || C.CLOCK_FREEZE_SEC || 10);
       this.sfx("tinkle", { volume: 0.55 });
-      this.fx.floating(C.W / 2, 110, "+" + Math.round(seconds) + "s", "#8be9ff", 18);
+      if (showMsg) {
+        this.fx.floating(C.W / 2, 110, "+" + Math.round(seconds || 10) + "s", "#8be9ff", 18);
+      }
     }
 
     addMatches(n) {
@@ -246,7 +254,8 @@
       const used = Math.min(room, n || 0);
       this.matchCount += used;
       const overflow = (n || 0) - used;
-      if (overflow > 0) this.addScore(Math.round(overflow * 300 * this.diff.mult));
+      // RocketMania.RWG 0x423787 + 0x424f2e: 300 on touch + 500 on arrival when >= 20
+      if (overflow > 0) this.addScore(Math.round(overflow * 800 * this.diff.mult));
       this.sfx("match2", { volume: 0.6 });
     }
 
@@ -256,13 +265,15 @@
       if (res.combo > this.combo) this.combo = res.combo;
       RM.Storage.addStats({ rockets: res.rockets, bestCombo: res.combo > 1 ? res.combo : 0 });
       if (this.mode === "strategy") {
-        this.matchCount = Math.max(0, this.matchCount - 1);
-        // Every gifted match loses exactly one use per launch, no matter how
-        // many rockets connected. Age the existing gifts before dropping new
-        // ones, so a fresh torch starts at its full three uses.
-        if (this.board) this.board.fizzleMatches();
+        // RocketMania.RWG 0x425b50: combos/cascades do NOT consume a match.
+        if (res.combo <= 1) {
+          this.matchCount = Math.max(0, this.matchCount - 1);
+          // Age existing bonus matches once per non-combo launch before dropping new ones.
+          if (this.board) this.board.fizzleMatches();
+        }
+        // RocketMania.RWG 0x42aa40: Strategy spawns (rockets - 2) bonus matches in top half.
         if (res.rockets >= 3 && this.board) {
-          this.dropBonusMatches(Math.min(3, res.rockets - 2));
+          this.dropBonusMatches(res.rockets - 2);
         }
       }
       if (this.mode === "arcade") {
@@ -277,12 +288,14 @@
     }
 
     dropBonusMatches(n) {
+      // RocketMania.RWG 0x423e20: places bonus matches in the top half (rows 0..floor(rows/2)-1).
+      const maxRow = Math.max(0, Math.floor(C.ROWS / 2) - 1);
       let placed = 0;
-      for (let tries = 0; tries < 30 && placed < n; tries++) {
+      for (let tries = 0; tries < 40 && placed < n; tries++) {
         const c = U.randInt(0, C.COLS - 1);
-        const r = U.randInt(3, C.ROWS - 1);
+        const r = U.randInt(0, maxRow);
         const t = this.board.grid[r][c];
-        if (t && !t.item) {
+        if (t && !t.item && t.burn <= 0) {
           t.item = { kind: "match", bonus: true, fizzle: 3 };
           placed++;
           this.fx.floating(C.GRID.x + c * 42 + 21, C.GRID.y + r * 42 + 21, "+1 " + RM.I18N.t("bonusMatch").split(/[:：]/)[0], "#ffe27a", 12);
@@ -317,21 +330,32 @@
         timeBonus = Math.round(this.timeLeft * 10 * this.diff.mult);
         this.addScore(timeBonus);
       }
-      // Spend coins on rocket upgrades.
+      // Spend coins on rocket upgrades using exact center-outward priority & balance rule
+      // from RocketMania.RWG 0x42ae10, 0x42ada0, 0x4e6990.
       let upgrades = 0;
-      while (this.coinBox >= 5) {
-        let idx = -1;
-        for (let i = 0; i < this.rocketLevels.length; i++) {
-          if (this.rocketLevels[i] < 10 && (idx < 0 || this.rocketLevels[i] < this.rocketLevels[idx])) idx = i;
+      const order = C.UPGRADE_ORDER || [4, 5, 3, 6, 2, 7, 1, 8, 0];
+      const maxBalancedTier = () => {
+        for (let tier = 10; tier >= 1; tier--) {
+          let cnt = 0;
+          for (let i = 0; i < this.rocketLevels.length; i++) {
+            if (this.rocketLevels[i] === tier) cnt++;
+          }
+          if (cnt >= 3) return tier;
         }
-        if (idx < 0) break;
-        this.rocketLevels[idx]++;
-        this.coinBox -= 5;
-        upgrades++;
-        this.sfx("upgrade", { volume: 0.5, rate: 0.95 + upgrades * 0.02 });
+        return 10;
+      };
+      const capTier = maxBalancedTier();
+      for (const idx of order) {
+        if (this.coinBox < 5) break;
+        if (this.rocketLevels[idx] < 10 && this.rocketLevels[idx] <= capTier) {
+          this.rocketLevels[idx]++;
+          this.coinBox -= 5;
+          upgrades++;
+          this.sfx("upgrade", { volume: 0.5, rate: 0.95 + upgrades * 0.02 });
+        }
       }
       let coinBonus = 0;
-      if (this.coinBox > 0) {
+      if (this.coinBox > 0 && this.rocketLevels.every((l) => l >= 10)) {
         coinBonus = Math.round(this.coinBox * 500 * this.diff.mult);
         this.addScore(coinBonus);
         this.coinBox = 0;

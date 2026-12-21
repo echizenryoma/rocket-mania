@@ -6,7 +6,7 @@
   const C = RM.CONFIG;
 
   const FRAME_COL = [0, 1, 2, 3];
-  const TYPE_ROW = { straight: 0, corner: 1, tee: 2, cross: 3 };
+  const TYPE_ROW = { straight: 0, corner: 1, tee: 2, cross: 3, stub: 4 };
   const DIRS = [1, 2, 4, 8];
   const ITEM_SPRITES = {
     coin1: "coinbronze", coin2: "coinsilver", coin5: "coingold", coin10: "coinplatinum",
@@ -96,44 +96,109 @@
       this.igniteTimer = 0;
       this.connectSoundPlayed = false;
       this.combo = 0;
-      this.spawnTimer = mode === "arcade" ? (C.FALL_INTERVAL[this.game.difficulty] || 1.3) : 0;
+      this.comboBannerTimer = 0;
+      this.clockSpawned = false;
+      this.clockThreshold = Math.random() < 0.5 ? (17 + Math.random() * 16) : -1;
+      this.fastDropLeft = 0;
+      this.bonusCoinPool = 0;
+      this.lastLaunchAt = -99;
+      this.spawnTimer = mode === "arcade" ? this.arcadeDropInterval() : 0;
       this.dropped = 0;
       this.dangerTime = 0;
       this.danger = false;
       this.levelStats = { fuse: 0, launched: 0, coins: 0, gems: 0, matches: 0, longest: 0, score: 0 };
-      this.carveSolution(startRows);
+      this.fillRandomNoStartConnection(startRows);
       this.computeFlow();
+    }
+
+    arcadeDropInterval() {
+      // RocketMania.RWG 0x42a890: Easy 0.80s, Med 0.60s, Hard 0.40s; from lvl 11+ (0-idx >= 10),
+      // -0.05s per level floored at 0.20s.
+      const base = C.FALL_INTERVAL[this.game.difficulty] || 0.60;
+      const lvl0 = Math.max(0, (this.game.level || 1) - 1);
+      if (lvl0 >= 10) {
+        return Math.max(C.FALL_INTERVAL_MIN || 0.20, base - (lvl0 - 10) * (C.FALL_SPEEDUP_STEP || 0.05));
+      }
+      return base;
+    }
+
+    fillRandomNoStartConnection(startRows) {
+      // Matches RocketMania.RWG 0x428780 (FillBoard): fill randomly and loop while
+      // any path already connects (0x428ae0).
+      const firstRow = this.rows - (startRows || this.rows);
+      for (let attempt = 0; attempt < 50; attempt++) {
+        for (let r = firstRow; r < this.rows; r++) {
+          for (let c = 0; c < this.cols; c++) {
+            this.grid[r][c] = this.makeTile(c, r);
+          }
+        }
+        if (!this.computeFlow()) return;
+      }
+      this.ensureNoStartConnection();
     }
 
     /* ---------- generation ---------- */
 
     pickType() {
-      return U.weighted([["straight", 30], ["corner", 40], ["tee", 20], ["cross", 10]]);
+      // Exact linear interpolation from RocketMania.RWG 0x42a460 & 0x4e6800/0x4e6828.
+      const mode = this.game.mode;
+      const diff = this.game.difficulty;
+      const lvl0 = Math.max(0, (this.game.level || 1) - 1);
+      const ramp = (C.PIPE_WEIGHT_RAMP && C.PIPE_WEIGHT_RAMP[diff]) || 40;
+      const t = Math.min(1, lvl0 / ramp);
+      const startW = C.PIPE_WEIGHTS.start;
+      const endW = (C.PIPE_WEIGHTS.end[mode] && C.PIPE_WEIGHTS.end[mode][diff]) || startW;
+      const names = ["straight", "corner", "tee", "cross", "stub"];
+      const list = [];
+      for (let i = 0; i < names.length; i++) {
+        const w = Math.floor(startW[i] + (endW[i] - startW[i]) * t);
+        if (w > 0) list.push([names[i], w]);
+      }
+      return U.weighted(list);
+    }
+
+    pickCoinTier() {
+      // RocketMania.RWG 0x42a6b0 (level 0-indexed)
+      const lvl0 = Math.max(0, (this.game.level || 1) - 1);
+      if (lvl0 < 3) return 0;
+      if (lvl0 < 10) return U.randInt(0, 1);
+      if (lvl0 < 15) return U.randInt(0, 2);
+      if (lvl0 < 20) return U.randInt(0, 3);
+      return U.randInt(0, 3); // capped to 4 sprite tiers (bronze/silver/gold/platinum)
     }
 
     pickItem() {
       const mode = this.game.mode;
-      if (mode === "strategy") {
-        return Math.random() < 0.13 ? { kind: "match", fizzle: 3 } : null;
+      const lvl0 = Math.max(0, (this.game.level || 1) - 1);
+      // Guaranteed Classic clock trigger (0x423ca0 + 0x426620)
+      if (mode === "classic" && lvl0 >= 7 && !this.clockSpawned &&
+          ((this.clockThreshold > 0 && this.game.timeLeft < this.clockThreshold) || this.game.timeLeft < 10)) {
+        this.clockSpawned = true;
+        return { kind: "clock" };
       }
-      // Early levels are sparse; rewards get denser as the player progresses.
-      const level = Math.max(1, this.game.level || 1);
-      const cfg = C.ITEM_DROP;
-      const chance = Math.min(cfg.max, cfg.base + (level - 1) * cfg.step);
-      if (Math.random() >= chance) return null;
-      const weights = C.ITEM_WEIGHTS.filter(([kind]) => kind !== "match");
-      const drop = (kind) => {
-        const i = weights.findIndex((w) => w[0] === kind);
-        if (i >= 0) weights.splice(i, 1);
-      };
-      if (!this.game.modeCfg.coins) ["coin1", "coin2", "coin5", "coin10"].forEach(drop);
-      if (!this.game.modeCfg.clocks) drop("clock");
-      if (!this.game.modeCfg.bombs) drop("bomb");
-      if (!this.game.modeCfg.gems) ["gem1", "gem2", "gem3", "gem4", "gem5"].forEach(drop);
-      const kind = U.weighted(weights);
-      if (kind.startsWith("coin")) return { kind, value: Number(kind.replace("coin", "")) };
-      if (kind.startsWith("gem")) return { kind, value: (Number(kind.replace("gem", "")) - 1) * 125 + 500 };
-      return { kind };
+      if (mode === "strategy") return null; // Strategy matches spawn via combo (0x423e20)
+      // Exact item spawn gate from 0x42a570 / 0x42a720
+      if (lvl0 === 0) return null;
+      const denom = lvl0 < 21 ? (56 - lvl0) : 30;
+      if (Math.floor(Math.random() * denom) !== 0) return null;
+      // Exact unlock levels & weights from 0x42a600 / 0x42a5c0
+      const wCoin = lvl0 >= 3 ? 15 : 0;
+      const wGem = lvl0 >= 5 ? 15 : 0;
+      const wClock = (lvl0 >= 7 && mode === "classic" && !this.clockSpawned) ? 10 : 0;
+      const total = wCoin + wGem + wClock;
+      if (total <= 0) return null;
+      const roll = Math.floor(Math.random() * total);
+      if (roll < wCoin) {
+        const tier = this.pickCoinTier();
+        const val = C.COIN_VALUES[tier] || 1;
+        return { kind: "coin" + val, value: val };
+      }
+      if (roll < wCoin + wGem) {
+        const n = U.randInt(1, 5);
+        return { kind: "gem" + n, value: (C.GEM_VALUES && C.GEM_VALUES[n - 1]) || 500 };
+      }
+      this.clockSpawned = true;
+      return { kind: "clock" };
     }
 
     makeTile(c, r) {
@@ -512,10 +577,10 @@
       if (!t) return false;
       const targetHeight = this.columnHeight(d.to.c);
       if (targetHeight >= this.rows) return false;
-      // The dragged tile lands on top of the target stack, so taller columns
-      // move it upward; only a completely full column is invalid.
-      this.grid[d.from.r][d.from.c] = null;
       const destRow = this.rows - 1 - targetHeight;
+      // RocketMania.RWG 0x4281a0: landing row must be same level or lower (srcRow <= destRow).
+      if (d.from.r > destRow) return false;
+      this.grid[d.from.r][d.from.c] = null;
       this.grid[destRow][d.to.c] = t;
       t.fallOffset = this.tile * 0.6;
       t.fallStart = t.fallOffset;
@@ -622,7 +687,12 @@
     updateArcade(dt) {
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
-        this.spawnTimer = C.FALL_INTERVAL[this.game.difficulty] || 1.3;
+        if (this.fastDropLeft > 0) {
+          this.fastDropLeft--;
+          this.spawnTimer = 0.02; // 2 ticks @ 100 Hz (0x424010)
+        } else {
+          this.spawnTimer = this.arcadeDropInterval();
+        }
         this.dropTile();
         this.dropped++;
       }
@@ -633,7 +703,7 @@
       if (anyFull) {
         if (!this.danger) {
           this.danger = true;
-          this.dangerTime = 5.5;
+          this.dangerTime = 5.0; // 500 ticks @ 100 Hz (0x426860)
           this.game.sfx("danger", { volume: 0.8 });
           this.game.toastKey("danger", "warn");
         }
@@ -669,15 +739,11 @@
     }
 
     dropRow() {
+      // RocketMania.RWG 0x4283e0 + 0x424010: fast-drops next 5 tiles at 2-tick interval.
       if (!this.game.modeCfg.falling || !this.canInteract()) return;
-      let n = 0;
-      for (let c = 0; c < this.cols; c++) {
-        if (this.dropTile(c)) n++;
-      }
-      if (n) {
-        this.spawnTimer = Math.max(this.spawnTimer, 0.9);
-        this.game.sfx("bump", { volume: 0.6 });
-      }
+      this.fastDropLeft = 5;
+      this.spawnTimer = 0;
+      this.game.sfx("bump", { volume: 0.6 });
     }
 
     /* ---------- launch & burn ---------- */
@@ -701,7 +767,9 @@
 
       this.phase = "burning";
       this.connectSoundPlayed = false;
-      this.combo = (this.time - this.lastLaunchAt < 7) ? this.combo + 1 : 1;
+      const inComboWindow = (this.time - this.lastLaunchAt) < (C.COMBO_WINDOW || 2.5);
+      this.combo = inComboWindow ? this.combo + 1 : 1;
+      const isBackToBackCombo = inComboWindow && this.combo > 2;
       if (this.combo > 1) this.game.sfx("ting", { volume: 0.5, rate: 1 + this.combo * 0.06 });
       const coinItems = [];
       let coinCount = 0;
@@ -726,14 +794,14 @@
             bombs.push({ c, r });
             t.contactKind = "bomb";
           } else if (item.kind === "clock") {
-            freeze += 8;
+            freeze += (C.CLOCK_FREEZE_SEC || 10);
             t.contactKind = "clock";
           } else if (item.kind === "match") {
             matchGain++;
             t.contactKind = "match";
           } else if (item.kind.startsWith("gem")) {
             const n = Number(item.kind.slice(3));
-            const pts = Math.min(1000, 500 + (n - 1) * 125);
+            const pts = (C.GEM_VALUES && C.GEM_VALUES[n - 1]) || 500;
             gemPoints += pts;
             t.contactKind = "gem";
             t.contactValue = pts;
@@ -747,17 +815,19 @@
         }
       }
 
-      // Bombs blast neighbours (and destroy their items) when the flame reaches
-      // them. Their blast bubbles burn slightly later, never before the bomb.
+      // Bombs blast tiles in circle dr*dr + dc*dc <= 12 (RocketMania.RWG 0x427c50).
       const destroyed = new Set();
+      const radSq = C.BOMB_RADIUS_SQ || 12;
+      const rad = Math.ceil(Math.sqrt(radSq));
       for (const b of bombs) {
         const bt = this.grid[b.r][b.c];
         if (!bt) continue;
         bt.contactKind = "bomb";
         const nd = bt.burnDelay + 0.12;
-        for (let dr = -1; dr <= 1; dr++) {
-          for (let dc = -1; dc <= 1; dc++) {
+        for (let dr = -rad; dr <= rad; dr++) {
+          for (let dc = -rad; dc <= rad; dc++) {
             if (dr === 0 && dc === 0) continue;
+            if (dr * dr + dc * dc > radSq) continue;
             const c = b.c + dc, r = b.r + dr;
             if (c < 0 || c >= this.cols || r < 0 || r >= this.rows) continue;
             const t = this.grid[r][c];
@@ -781,12 +851,15 @@
 
       const n = launched.length;
       const diff = this.game.diff.mult;
-      let fusePoints = Math.round(burnSet.size * 5 * diff);
-      let rocketPoints = 0;
-      gemPoints = Math.round(gemPoints * diff);
+      // RocketMania.RWG 0x4259c0: ALL base points go through diffMult then uncapped coinMult!
+      const coinMult = coinCount > 1 ? coinCount : 1;
+      const addPts = (base) => Math.trunc(base * diff) * coinMult;
+      const fuseBase = burnSet.size * 5;
+      let rocketBase = 0;
       for (const rk of launched) {
         const lvl = Math.min(10, rk.level || 1);
-        rocketPoints += 100 * lvl;
+        // 0x425ed1: Strategy rockets are always worth 100 base points (ignores tier).
+        rocketBase += this.game.mode === "strategy" ? 100 : 100 * lvl;
         rk.state = "launching";
         rk.timer = 1.15;
         const sprite = this.game.assets.get("rocket" + (lvl < 10 ? ("0" + lvl).slice(-2) : "10"));
@@ -798,13 +871,12 @@
           this.game.sfx("crowd" + U.randInt(1, 3), { volume: 0.35 });
         });
         this.game.sfx("launch", { volume: 0.7, rate: U.rand(0.92, 1.08) });
-        this.game.fx.floating(C.ROCKET_X + 52, y + 20, "x" + (rk.level || 1), "#ffd24a", 15, 0.1);
+        this.game.fx.floating(C.ROCKET_X + 52, y + 20, "x" + (this.game.mode === "strategy" ? 1 : lvl), "#ffd24a", 15, 0.1);
       }
-      rocketPoints = Math.round(rocketPoints * diff);
-      const coinMult = coinCount > 0 ? Math.min(6, coinCount) : 1;
-      const multiBonus = Math.round((C.MULTI_BONUS[n] || 0) * diff);
-      const comboBonus = this.combo > 1 ? Math.round(2000 * diff) : 0;
-      const gained = Math.round((fusePoints + rocketPoints + comboBonus) * coinMult) + multiBonus + gemPoints;
+      const multiBase = C.MULTI_BONUS[n] || 0;
+      // 0x4254b2: 2000 first combo, 4000 back-to-back combo.
+      const comboBase = this.combo > 1 ? (isBackToBackCombo ? 4000 : 2000) : 0;
+      const gained = addPts(fuseBase) + addPts(rocketBase) + addPts(comboBase) + addPts(multiBase) + addPts(gemPoints);
       this.game.addScore(gained);
       this.game.addCoins(coinItems.reduce((a, b) => a + b.value, 0));
       if (freeze) this.game.addFreeze(freeze);
@@ -933,14 +1005,11 @@
       this.phase = "idle";
       this.flowDirty = true;
       this.computeFlow();
-      if (this.game.modeCfg.falling) this.spawnTimer = Math.max(0.35, this.spawnTimer * 0.9);
       if (this.game.levelComplete) return;
-      // After a full-grid refill, guarantee a fresh solvable layout so play can
-      // never soft-lock. Arcade is an open stack and is handled by dropping tiles.
-      // Only a full refill (the whole board was consumed) may be re-carved.
-      // Otherwise every surviving tile keeps the rotation the player set.
+      // Exact behavior from RocketMania.RWG: surviving tiles keep their rotations;
+      // only if the entire board was emptied do we refill without an instant match.
       if (!this.ready && this.game.mode !== "arcade" && this.fullRefill) {
-        this.carveSolution(this.rows);
+        this.fillRandomNoStartConnection(this.rows);
         this.computeFlow();
       }
       if (this.ready) {
@@ -953,26 +1022,34 @@
     }
 
     awardBonusCoins(n) {
-      // Multi-rocket launches award their coin shower immediately. The coins
-      // only pop visually; there is no manual pickup and nothing falls into
-      // the grid where it could be mistaken for a fuse item.
-      const count = Math.min(8, n + 1);
-      let total = 0;
+      // Exact multi-launch bonus coin formula from RocketMania.RWG 0x42aa40 & 0x428d10:
+      // raw = n>1 ? (n-1)*n : (n-1); scaled by (1 + min(50, lvl0)*0.02); Arcade * 1.5;
+      // greedily decomposed into 10/5/2/1 coin denominations.
+      const lvl0 = Math.max(0, (this.game.level || 1) - 1);
+      const raw = n > 1 ? (n - 1) * n : (n - 1);
+      const lvlMult = 1.0 + Math.min(50, lvl0) * 0.02;
+      let total = Math.floor(raw * lvlMult);
+      if (this.game.mode === "arcade") total = Math.floor(total * 1.5);
+      if (total <= 0) return;
+      let rem = total;
+      const denoms = [10, 5, 2, 1];
+      let idx = 0;
       let best = 1;
-      for (let i = 0; i < count; i++) {
-        const value = U.weighted([[1, 55], [2, 25], [5, 15], [10, 5]]);
-        total += value;
-        if (value > best) best = value;
-        this.coinPops.push({
-          x: C.GRID.x + U.rand(28, this.cols * this.tile - 28),
-          y: C.GRID.y + U.rand(30, this.rows * this.tile - 60),
-          vx: U.rand(-26, 26), vy: U.rand(-130, -70),
-          t: -i * 0.055, dur: 0.95, value,
-          rot: U.rand(0, 6.28), spin: U.rand(-6, 6),
-        });
+      for (const v of denoms) {
+        while (rem >= v) {
+          rem -= v;
+          if (v > best) best = v;
+          this.coinPops.push({
+            x: C.GRID.x + U.rand(28, this.cols * this.tile - 28),
+            y: C.GRID.y + U.rand(30, this.rows * this.tile - 60),
+            vx: U.rand(-26, 26), vy: U.rand(-130, -70),
+            t: -idx * 0.055, dur: 0.95, value: v,
+            rot: U.rand(0, 6.28), spin: U.rand(-6, 6),
+          });
+          idx++;
+        }
       }
       this.game.addCoins(total);
-      this.game.addScore(total * 50);
       this.game.fx.floating(C.GRID.x + this.cols * this.tile - 24, C.GRID.y + 26,
         "+" + total, "#ffe27a", 16, 0.05);
       this.game.sfx(best >= 5 ? "coin5" : best >= 2 ? "coin2" : "coin1", { volume: 0.6 });

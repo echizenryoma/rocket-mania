@@ -23,12 +23,23 @@
     MATCH_X: 204,
     TIMER: { x: 240, y: 16, w: 252, h: 40 },
     JAR: { x: 138, y: 384, w: 58, h: 68 },
-    BURN_GRACE: 0.45,
+    BURN_GRACE: 0.66, // 66 ticks @ 100 Hz (FUN_00425410: 0x42)
     TILE_TYPES: {
-      straight: { row: 0, mask: 5 },   // N | S
-      corner:   { row: 1, mask: 3 },   // N | E
-      tee:      { row: 2, mask: 14 },  // E | S | W
-      cross:    { row: 3, mask: 15 },
+      straight: { row: 0, mask: 5 },   // N | S  (0x4c78b8: [5,10,5,10])
+      corner:   { row: 1, mask: 3 },   // N | E  (0x4c78b8: [3,6,12,9])
+      tee:      { row: 2, mask: 14 },  // E | S | W (0x4c78b8: [14,13,11,7])
+      cross:    { row: 3, mask: 15 },  // N|E|S|W (0x4c78b8: [15,15,15,15])
+      stub:     { row: 4, mask: 1 },   // N (0x4c78b8: [1,2,4,8])
+    },
+    // Exact linear tile-shape weight ramp from RocketMania.RWG 0x4e6800 & 0x4e6828
+    PIPE_WEIGHT_RAMP: { easy: 40, medium: 30, hard: 20 },
+    PIPE_WEIGHTS: {
+      start: [160, 120, 40, 20, 0], // straight, corner, tee, cross, stub
+      end: {
+        classic:  { easy: [130, 150, 20, 10, 4], medium: [130, 150, 20, 10, 8], hard: [130, 150, 20, 10, 8] },
+        arcade:   { easy: [130, 150, 20, 10, 4], medium: [130, 150, 20, 10, 8], hard: [130, 150, 20, 10, 8] },
+        strategy: { easy: [174, 130, 20, 8, 8],  medium: [174, 130, 20, 8, 8],  hard: [174, 130, 20, 8, 8] },
+      },
     },
     DIR: { N: 1, E: 2, S: 4, W: 8 },
     OPPOSITE: { 1: 4, 2: 8, 4: 1, 8: 2 },
@@ -48,52 +59,81 @@
       fuseOrange: "#ff9a2e",
       fuseRed: "#f43b2e",
     },
+    // Exact 27 ranks recovered from RocketMania.RWG 0x4c7848 & 0x4e62e8
     RANKS: [
-      { t: 0, key: "rankNovice" },
-      { t: 5000, key: "rankJunior" },
-      { t: 15000, key: "rankApprentice" },
-      { t: 40000, key: "rankAssistant" },
-      { t: 90000, key: "rankCrowd" },
+      { t: 0, key: "rankChild" },
+      { t: 6000, key: "rankBadger" },
+      { t: 12000, key: "rankSalamander" },
+      { t: 18000, key: "rankYoungster" },
+      { t: 24000, key: "rankJunior" },
+      { t: 30000, key: "rankApprentice" },
+      { t: 36000, key: "rankNovice" },
+      { t: 42000, key: "rankInitiate" },
+      { t: 48000, key: "rankAssistant" },
+      { t: 54000, key: "rankFreshman" },
+      { t: 60000, key: "rankStudent" },
+      { t: 69000, key: "rankGraduate" },
+      { t: 78000, key: "rankWanderer" },
+      { t: 90000, key: "rankPerformerMaster" },
+      { t: 120000, key: "rankCrowd" },
       { t: 180000, key: "rankPerformer" },
-      { t: 320000, key: "rankPyro" },
-      { t: 520000, key: "rankFire" },
-      { t: 800000, key: "rankElements" },
-      { t: 1200000, key: "rankSage" },
-      { t: 1800000, key: "rankDragon" },
+      { t: 240000, key: "rankLotus" },
+      { t: 300000, key: "rankPearl" },
+      { t: 360000, key: "rankPyro" },
+      { t: 420000, key: "rankVirtuose" },
+      { t: 480000, key: "rankImperial" },
+      { t: 600000, key: "rankFire" },
+      { t: 750000, key: "rankElements" },
+      { t: 900000, key: "rankEnlightened" },
+      { t: 1200000, key: "rankMystifying" },
+      { t: 1800000, key: "rankSage" },
+      { t: 3000000, key: "rankDragon" },
     ],
     MODES: {
       classic: {
-        key: "classic", nameKey: "modeClassic", baseTarget: 12, targetStep: 4,
+        key: "classic", nameKey: "modeClassic", baseTarget: 10, targetStep: 1, maxTarget: 49,
         timer: true, coins: true, bombs: true, clocks: true, gems: true,
         matches: true, drag: false, falling: false,
       },
       arcade: {
-        key: "arcade", nameKey: "modeArcade", baseTarget: 12, targetStep: 3,
+        key: "arcade", nameKey: "modeArcade", baseTarget: 10, targetStep: 1, maxTarget: 49,
         timer: false, coins: true, bombs: true, clocks: false, gems: true,
         matches: true, drag: true, falling: true,
       },
       strategy: {
-        key: "strategy", nameKey: "modeStrategy", baseTarget: 0, targetStep: 0,
+        key: "strategy", nameKey: "modeStrategy", baseTarget: 0, targetStep: 0, maxTarget: 0,
         timer: false, coins: false, bombs: false, clocks: false, gems: false,
-        matches: false, drag: false, falling: false, startMatches: 10,
+        matches: false, drag: false, falling: false, startMatches: { easy: 10, medium: 8, hard: 6 },
       },
     },
+    // Exact timers & multipliers from RocketMania.RWG 0x42a770 & 0x425990
     DIFFICULTY: {
-      easy: { key: "easy", mult: 1, timer: 130, labelKey: "diffEasy" },
-      medium: { key: "medium", mult: 1.5, timer: 112, labelKey: "diffMedium" },
-      hard: { key: "hard", mult: 2, timer: 95, labelKey: "diffHard" },
+      easy: { key: "easy", mult: 1, timer: 130, startMatches: 10, labelKey: "diffEasy" },
+      medium: { key: "medium", mult: 1.5, timer: 100, startMatches: 8, labelKey: "diffMedium" },
+      hard: { key: "hard", mult: 2, timer: 80, startMatches: 6, labelKey: "diffHard" },
     },
     MULTI_BONUS: { 5: 1000, 6: 2500, 7: 10000, 8: 25000, 9: 100000 },
     COIN_VALUES: [1, 2, 5, 10],
+    // Exact gem values from RocketMania.RWG 0x4231a0
+    GEM_VALUES: [500, 600, 700, 800, 1000],
+    // Exact rocket upgrade priority order (center-outward) from 0x4e6990
+    UPGRADE_ORDER: [4, 5, 3, 6, 2, 7, 1, 8, 0],
+    BOMB_RADIUS_SQ: 12, // 0x427c50: dr*dr + dc*dc <= 12
+    CLOCK_FREEZE_SEC: 10, // 0x424730: +1000 ticks @ 100 Hz
+    COMBO_WINDOW: 2.5, // 0x425490: 250 ticks @ 100 Hz
     ITEM_WEIGHTS: [
       ["coin1", 24], ["coin2", 14], ["coin5", 7], ["coin10", 3],
       ["gem1", 6], ["gem2", 5], ["gem3", 4], ["gem4", 3], ["gem5", 2],
       ["bomb", 8], ["clock", 8], ["match", 6],
     ],
-    // Reward density grows with level progress: level 1 is deliberately sparse,
-    // then each level adds more item tiles until the cap.
-    ITEM_DROP: { base: 0.08, step: 0.028, max: 0.32 },
-    FALL_INTERVAL: { easy: 1.65, medium: 1.3, hard: 1.0 },
+    // Exact item spawn rate from 0x42a570 / 0x42a720:
+    // level 1 (0-idx 0) = 0; level 2..21 (0-idx 1..20) = 1/(56-lvl0); lvl>=22 = 1/30
+    ITEM_DROP: { maxDenom: 56, minDenom: 30 },
+    // Exact Arcade drop intervals (seconds, @ 100 Hz) from 0x42a890
+    FALL_INTERVAL: { easy: 0.80, medium: 0.60, hard: 0.40 },
+    FALL_SPEEDUP_FROM_LEVEL: 11, // 0-indexed level >= 10
+    FALL_SPEEDUP_STEP: 0.05,
+    FALL_INTERVAL_MIN: 0.20,
     SEED_SCORES: {
       classic: [
         ["Ryoma", 186420, 9], ["Alien", 121000, 7], ["Lexi", 84250, 6],

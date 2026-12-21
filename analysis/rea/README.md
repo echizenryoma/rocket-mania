@@ -1,15 +1,14 @@
 # REA Evidence Index — Rocket Mania! Deluxe
 
-**Tool**: REA CLI `rea-agents@6.8.0` (portable providers; no native disassembler provider installed)
+**Tool**: REA MCP `rea-agents@7.2.0` + **Ghidra 12.2** (deep native analysis) + earlier REA CLI `6.8.0` portable providers
 **Targets**: `source/RocketMania.exe`, `source/RocketMania.RWG`
-**Date**: 2026-10-25
+**Date**: 2026-10-25 (portable PE pass) · 2026-12-21 (Ghidra 12.2 deep decompilation pass)
 
-> The REA native providers (Hopper, Ghidra, IDA, Kuna) are **not configured** on this host.
-> `rea doctor --client opencode --json` reported `healthy: false` and `missing_analysis_engine`
-> for all four. The portable providers (`rea-artifact-graph`, `rea-pe-imports`,
-> `rea-pe-resources`, `rea-native-exports`, `rea-pe-certificates`, `rea-pe-load-config`,
-> `rea-with-objdump`) were available and are the authority for this index.
-> No pseudocode, decompilation or runtime execution is claimed.
+> **Update (2026-12-21)**: **Ghidra 12.2** is now installed and enabled in REA MCP (`provider_id: "ghidra"`).
+> `source/RocketMania.RWG` was imported and fully analyzed (3,881 procedures, 2,251 strings, 6 segments).
+> All core gameplay classes, vtables, lookup tables, scoring formulas, item rules, mode timers, and
+> drag/drop physics were recovered directly from decompiled C pseudocode and x86 disassembly (see below).
+> No runtime execution was performed.
 
 ## Artifact identities
 
@@ -115,12 +114,42 @@ registered by another mechanism.
 | `inspect_with_objdump` symbols (exe) | `ev_c5bb3a7267ec5f47ed4e6ba92107460e1d65268cdaeeab8287a70f688f790f58` | Empty symbol table |
 | `inspect_with_objdump` symbols (RWG) | `ev_4628c8a290b51c200b315a9965a2170cf6fb8d813516da4b0357b1dd66684aad` | Empty symbol table |
 
+## Ghidra 12.2 Deep Decompilation Evidence Ledger (2026-12-21)
+
+| Operation | Evidence ID | Target / Fact |
+|---|---|---|
+| `binary_overview` | `ev_9569bbda061f74936b4b1ba7b2dbba137f2011bded06ce24dff14b3fe8041ee5` | `RocketMania.RWG` base `0x400000`, 6 segments, 3,881 procs, 2,251 strings |
+| `procedure_pseudo_code` `0x41ae80` | `ev_5961b3b0e8e9b0d0b9d792e41131395181d2a7e64f4314558f91ec4875679576` | `Board::Board` ctor (grid 6×9, LevelManager, TalkingHead) |
+| `procedure_pseudo_code` `0x41f540` | `ev_64e56841bd88030bff9dc6358ce6596f8cd638a57bb508acd3b5c4a8a4e1a8e8` | `Board::Draw` (vtable +0x40, dusk ramp, poles, banners) |
+| `procedure_pseudo_code` `0x426f40` | (retained step 122) | `Board::Update` (vtable +0x44, state machine, grace/timers) |
+| `procedure_pseudo_code` `0x4283e0` | `ev_c86af1474fc8c23318b96dcd308f87ed0bc3d31468a30a65dc806a23895c5bca` | `Board::MouseDown` (Arcade fast-drop rect, dragon poke) |
+| `procedure_pseudo_code` `0x4281a0` | `ev_3f8a90d15beae5c1e531c06d28ad1083093d4995da509697728334843ae0397` | `Board::MouseDrag` (exact `srcRow <= landingRow` rule, 21px threshold) |
+| `procedure_pseudo_code` `0x428340` | `ev_dbb64413e6ab9049025cfd0411e69f91fbb9d03d3749e1b05db499a4f51db74a` | `Board::RotateTile` (left=CCW `rot+3`, right=CW `rot+1`, `±PI/2`) |
+| `procedure_pseudo_code` `0x428780` | `ev_783448327efefb785dbba73e1d91fc5ddf5db2314325567d068e6e68dd9a70ad` | `Board::FillBoard` (random fill, loop while connected; no carve) |
+| `procedure_pseudo_code` `0x4251b0` | `ev_73f52c25969d1218e44e7ba3aef5e87eabb15a75a46e4b645f0e0fc7df99cf9b` | `Board::FloodFill` (`0x4c78b8` PIPE_MASK, `0x4c7908` DIR table) |
+| `procedure_pseudo_code` `0x425410` | `ev_4943c6b0623d5da478ba6ec62c199199345c44b96c8edb2a52adf7de572bcaf6` | `Board::StartIgnition` (grace = `0x42` = 66 ticks = 0.66 s) |
+| `procedure_pseudo_code` `0x425490` | `ev_e87c6837b6840767b03d3790cf6ae...` (ev_e87c6837) | `Board::LaunchWave` (combo 2000/4000, multi bonuses, JUST IN TIME) |
+| `procedure_pseudo_code` `0x425e30` | `ev_4bbb3384c9f549c28cf287af59377c7ed196e4e7324a209421d2ecba8d8aad6b` | `Board::LaunchRockets` (Strategy tier ignored, 100 base) |
+| `procedure_pseudo_code` `0x4259c0` | `ev_170135b0ff454a472fca4e205381648d1eaa6665a9512def9a4377e23f7043d09` | `Board::AddScore` (`diffMult * base * max(1, coinsHit)`) |
+| `procedure_pseudo_code` `0x42aa40` | `ev_0ec4cb9ab150fdf82f1238491a795b2f2dc317aa734b4a99a3bc22ef2a6174fb` | `FinishLaunchStats` (5×–9× bonuses, coin pool, Arcade 1.5×) |
+| `procedure_pseudo_code` `0x42a460` | `ev_8886bc9c9ae8dc09e2b9ca628ea76c32765ada9b92aaf264b88c0a512d931f5d` | `SetTileWeights` (`0x4e6800` ramp, `0x4e6828` weights incl. stub) |
+| `procedure_pseudo_code` `0x42a570` | `ev_e0021410684299d68a1efe6b9fbd49935268e04458c44d2d8aed183717143150` | `GetItemDenom` (lvl0=0 → 0, <21 → `56-lvl0`, ≥21 → 30) |
+| `procedure_pseudo_code` `0x42a600` | `ev_f565dbbc8afa7f15deecb330f3697fd11f2a9bedebaa1a0d32fbdf230f329143` | `GetItemType` (coin lvl≥3 w15, gem lvl≥5 w15, clock Classic lvl≥7 w10) |
+| `procedure_pseudo_code` `0x42a770` | `ev_84c4572d3bbf631df52a2c4d33cd2969abeca9e35e5a3a68a1d3cd3a2ce5403a` | `ResetLevelParams` (timers 130/100/80 s, Strategy matches 10/8/6) |
+| `procedure_pseudo_code` `0x42a750` | `ev_fec13e89ad15339cb8883b79326ea1452c6d18cb77dd11e87ce821079c6eb2db` | `GetLevelTarget` (`min(49, lvl0 + 10)`) |
+| `procedure_pseudo_code` `0x42a890` | `ev_4263add8c9c39042a55668f7d849d8dfeab1b20d886f44a3048fe3906b14a8c9` | `GetArcadeDropInterval` (80/60/40 ticks, −5/lvl from lvl10, min 20) |
+| `procedure_pseudo_code` `0x427c50` | `ev_08faf0441716c218c7ae60d89f4d48fe2db4c709265aabec7e166d86b35460bd` | `BombBlast` (`dr² + dc² <= 12` circle) |
+| `procedure_pseudo_code` `0x4231a0` | `ev_9dfdf749ffe6a9de25f85c6a498a2c544540a5dfbd6ebb10b0a35ddb3461d714` | `GetGemValue` (500 / 600 / 700 / 800 / 1000) |
+| `procedure_pseudo_code` `0x428ca0` | `ev_230317fad387b5c8775e969fda9949217e46aa4bf85918ec304d2f3b3c347dc1` | `GetRank` (27 ranks from `0x4c7848` & `0x4e62e8`) |
+| `procedure_pseudo_code` `0x42ae10` | `ev_4697cd45e1402dcaae076f61b9e9d078a455d79a31ade8e772fdbea01a11a6ba` | `SelectUpgrades` (priority `[4,5,3,6,2,7,1,8,0]`, balanced cap) |
+| `procedure_pseudo_code` `0x401010` | `ev_ce0872c4079e899996669728876058ca6c26262ca0416274a9538798e3512555` | `BuyRocketsWidget` (5 coins/upgrade, 500 pts/leftover coin) |
+
 ## Conclusions
 
 1. **Observed**: both files are 32-bit MSVC-style PE images, stripped, with no exports/certificates/TLS/load-config.
 2. **Observed**: the exe has no networking imports and a wrapper-specific `IMAGE` resource + `.FFF` section;
    the RWG has the game's custom cursors, version info, and WSOCK32/SHELL32/OLE imports.
-3. **Inferred (with local strings/RTTI)**: the RWG is the actual game image (`Sexy::WinTubeTricksApp`,
-   `Sexy::Board`, etc.); the exe is the Reflexive Arcade wrapper.
-4. **Unknown**: exact decompiled control flow, level-generation constants, and runtime behavior. They require a
-   configured native provider (Hopper/Ghidra/IDA) and are explicitly out of scope for this Evidence pass.
+3. **Observed (Ghidra 12.2)**: full gameplay engine recovered from `RocketMania.RWG` (`Sexy::Board`,
+   `LevelManager`, `BuyRocketsWidget`, `TalkingHead`) — exact pipe masks, weight ramps, timers, scoring,
+   27 ranks, bomb radius, coin payout formula, upgrade priority, and Arcade drag/drop mechanics.
+4. **Remaining unknown**: encrypted `Players/*.dat` save blobs and Reflexive wrapper internals (intentionally out of scope).

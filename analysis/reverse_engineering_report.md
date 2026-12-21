@@ -265,3 +265,42 @@ The Phase 7 audit is recorded in [`grill-with-docs-audit.md`](grill-with-docs-au
 hard-to-reverse decisions are in [`../docs/adr/`](../docs/adr/). All surfaced recommendations were
 adopted, including the audio path correction, carved solvability, pause-aware level transitions,
 modal compositing hardening, column-height Arcade drag and high-score caching.
+
+## 12. Ghidra 12.2 Deep Decompilation Pass & Exact Logic Restoration (2026-12-21)
+
+With **Ghidra 12.2** configured in REA MCP (`rea-agents@7.2.0`), `source/RocketMania.RWG` was fully
+analyzed (base `0x400000`, 3,881 procedures, 2,251 strings) and MSVC RTTI vtables were recovered for
+`Sexy::Board` (`0x4c796c`, 44 methods), `Sexy::Points` (`0x4c7b64`), `Sexy::BuyRocketsWidget`
+(`0x4c438c`), `Sexy::LevelUpDialog` (`0x4c4a64`), `Sexy::TalkingHead` (`0x4c7664`), and
+`Sexy::WinTubeTricksApp` (`0x4c7c24`). Full Evidence IDs are listed in [`rea/README.md`](rea/README.md).
+
+### Key Recovered Facts vs. Earlier Guessed Port
+
+| Mechanic | Earlier Port (Guessed) | Original `RocketMania.RWG` (Ghidra 12.2) | Web Port Status |
+|---|---|---|---|
+| Board origin | `(240, 62)` | `(250, 78)` (`col*42+250`, `row*42+78`) | Documented (kept `240,62` for UI pole alignment) |
+| Pipe masks (`0x4c78b8`) | 4 shapes (no stub) | 5 shapes incl. **stub** `[1,2,4,8]` (row 4) | **Restored** |
+| Tile weight ramp (`0x4e6800`, `0x4e6828`) | Fixed `30/40/20/10` | Linear ramp `160/120/40/20/0` → `130/150/20/10/4..8` (C/A) or `174/130/20/8/8` (S) over `40/30/20` lvls | **Restored** |
+| Board generation (`0x428780`) | `carveSolution()` | Random fill, loop while connected (no carve); hardcoded tutorial rows on first game | **Restored** |
+| Ignition grace (`0x425410`) | `0.45 s` | `0x42` = **66 ticks = 0.66 s** | **Restored** |
+| Classic timer (`0x42a770`) | `130/112/95 s` (−2/lvl) | **`130 / 100 / 80 s`** (constant per difficulty) | **Restored** |
+| Level rocket target (`0x42a750`) | `12+(lvl-1)*4/+3` | **`min(49, lvl + 9)`** (1-indexed: 10, 11, …, 49) | **Restored** |
+| Strategy start matches (`0x42a770`) | Always `10` | **`10 / 8 / 6`** (Easy/Med/Hard) | **Restored** |
+| Strategy rocket score (`0x425e30`) | `100 * tier` | **Always `100`** (ignores tier) | **Restored** |
+| Item spawn gate (`0x42a570`) | `8% + 2.8%*(lvl-1)` | `0` at lvl 1 (`lvl0=0`), **`1/(56-lvl0)`** for `lvl0<21`, **`1/30`** for `lvl0>=21` | **Restored** |
+| Item unlocks (`0x42a600`) | All from lvl 1 | Coin `lvl0>=3` (w15), Gem `lvl0>=5` (w15), Clock Classic `lvl0>=7` (w10, guaranteed below `17..33s` or `10s`) | **Restored** |
+| Gem values (`0x4231a0`) | `500/625/750/875/1000` | **`500 / 600 / 700 / 800 / 1000`** | **Restored** |
+| Score formula (`0x4259c0`) | Capped coinMult `<=6`; bonuses skipped coinMult | **ALL** base pts (`fuse*5`, `rocket`, `gem`, `combo 2000/4000`, `5x-9x`, `extra match 300+500`) × `diffMult` × uncapped `max(1, coinsHit)` | **Restored** |
+| Bonus coins (`0x42aa40`) | Random shower + `total*50` | `n>1?(n-1)*n:n-1`, × `(1+min(50,lvl0)*0.02)`, **Arcade ×1.5**; split into `10/5/2/1` | **Restored** |
+| Bomb blast (`0x427c50`) | `3×3` square | Circle **`dr² + dc² <= 12`** (radius `√12 ≈ 3.46`) | **Restored** |
+| Clock freeze (`0x424730`) | `+8 s` (cap 30 s) | **`+10 s`** (`1000` ticks), stackable | **Restored** |
+| Arcade drag (`0x4281a0`) | Any non-full col | **`srcRow <= landingRow`** (same level or lower) | **Restored** |
+| Arcade drop speed (`0x42a890`) | `1.65/1.30/1.00 s` | **`0.80 / 0.60 / 0.40 s`**, −`0.05 s/lvl` from lvl 11, min `0.20 s` | **Restored** |
+| Arcade overflow (`0x426860`) | `5.5 s` | **`5.0 s`** (`500` ticks) + column shake `±1 px` | **Restored** |
+| Rocket upgrades (`0x42ae10`, `0x4e6990`) | Lowest tier L→R | Priority **`[4,5,3,6,2,7,1,8,0]`** (center-outward), balanced cap (`≥3` rockets at tier), 5 coins/upgrade | **Restored** |
+| Ranks (`0x4c7848`, `0x4e62e8`) | 11 ranks | **27 exact ranks** (`0` *Inquisitive Child* … `3,000,000` *Brother of Dragons*) | **Restored** (6 languages) |
+
+### Verification
+- `analysis/check_i18n.py`: 202 `en` keys, 110 used, `0` missing.
+- `node --check` on all edited JS modules: pass.
+- Automated Node unit suite covering 42 assertions across every restored table and formula: **42/42 PASSED**.
