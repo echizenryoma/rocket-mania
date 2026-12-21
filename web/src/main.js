@@ -236,10 +236,9 @@
         tickAccum: 0, tickCount: 0,
         fireStarted: false, roarCued: false, ended: false,
         clearedRows: 0,
-        headX: 110, headY: -180,
-        targetX: 110, targetY: -180,
-        vx: 0, vy: 0,
-        angle: 0, angleVel: 0,
+        headX: 72, headY: -180,
+        targetX: 72, targetY: 310,
+        angle: 0,
         emitLeft: 0,
         fireParticles: [],
         puffs: [],
@@ -250,56 +249,58 @@
     stepCinematicTick(c) {
       c.tickCount++;
       const t = c.tickCount * 0.01;
-      // 0x426f40: timer==360 (0.40s) warm-up roar cue
-      if (c.tickCount === 40 && !c.roarCued) {
-        c.roarCued = true;
-        this.fx.shake(2.5, 0.25);
-      }
-      // 0x426f40 + 0x4163a0 + video1.mkv fire_04..12:
-      // Dragon swoops down from top-left keeping both head & coiled body visible beside left pole.
-      if (c.tickCount === 100 && !c.fireStarted) {
+      // Exact firebreathing glide from RocketMania.RWG 0x4166b0 (branch param_1[0x29] == 1)
+      // matched frame-by-frame to video/video1.mkv 59.0s-62.0s:
+      // Starts entering early (0.25s), dives fast (3.0 px/tick while y < 0), then glides
+      // steadily across rows 0..8 (1.33 px/tick) with gentle horizontal sway (20 * sin(y * 0.0125)).
+      if (c.tickCount === 25 && !c.fireStarted) {
         c.fireStarted = true;
-        c.headX = 95; c.headY = -170;
-        c.targetX = 48; c.targetY = 235;
-        c.emitLeft = 300; // 300 ticks = 3.00s
+        c.headY = -150;
+        c.targetX = 72; c.targetY = 310;
+        c.emitLeft = 360; // 3.60s continuous billowing fire plume
         RM.Audio.play("dragon", { volume: 0.85, force: true });
         this.fx.shake(6, 0.55);
       }
-      // 0x4166b0: exact damped spring physics for dragon head & tilt
-      const ax = (c.targetX - c.headX) * 0.0025;
-      c.vx = (c.vx + ax) * 0.94;
-      c.angleVel = c.angleVel * 0.99 + ax * 0.01;
-      c.angle += c.angleVel;
-      c.angleVel -= c.angle * 0.0004;
-      const ay = (c.targetY - c.headY) * 0.0025;
-      c.vy = (c.vy + ay) * 0.94;
-      c.headX += c.vx;
-      c.headY += c.vy;
+      if (c.fireStarted && !c.ended) {
+        if (c.headY < c.targetY) {
+          c.headY += c.headY < 0 ? 3.0 : 1.33;
+          if (c.headY > c.targetY) c.headY = c.targetY;
+        }
+        c.headX = c.targetX + Math.sin(c.headY * 0.0125) * 20.0;
+        // Subtle pitch tilt as dragon sweeps down
+        const norm = U.clamp(c.headY / 310, 0, 1);
+        c.angle = U.lerp(-0.18, 0.04, norm);
+      } else if (c.ended) {
+        c.headY += 2.2;
+        c.headX += 1.2;
+      }
 
-      // 0x416470 + video1.mkv fire_05..12:
-      // Fire sprays rightward & slightly upward (-0.55 when high -> -0.05 at bottom)
-      // from dragon mouth (headX+148, headY+104), billowing across the whole board.
+      // 0x416470 + video1.mkv c_05..c_11:
+      // Lush white-hot-to-orange explosion.png plume blasting rightward & slightly upward
+      // from dragon mouth (headX+148, headY+104). 2 particles/tick for thick billowing look.
       if (c.emitLeft > 0) {
         c.emitLeft--;
         const mx = c.headX + 148;
         const my = c.headY + 104;
-        const heightNorm = U.clamp((c.headY - 20) / 220, 0, 1);
-        const baseDy = U.lerp(-0.95, 0.08, heightNorm);
-        let dx = 2.6 + U.rand(-0.3, 0.3);
-        let dy = baseDy + U.rand(-0.42, 0.42);
-        const len = Math.hypot(dx, dy) || 1;
-        dx /= len; dy /= len;
-        const spd = 2.8 + U.rand(-1.0, 1.0); // px/tick @ 100 Hz
-        const life = 95 + U.randInt(-20, 20);
-        if (c.fireParticles.length < 240) {
+        const heightNorm = U.clamp((c.headY + 20) / 260, 0, 1);
+        const baseDy = U.lerp(-1.15, 0.05, heightNorm);
+        const burst = 2;
+        for (let b = 0; b < burst; b++) {
+          if (c.fireParticles.length >= 280) break;
+          let dx = 2.6 + U.rand(-0.35, 0.35);
+          let dy = baseDy + U.rand(-0.45, 0.45);
+          const len = Math.hypot(dx, dy) || 1;
+          dx /= len; dy /= len;
+          const spd = 2.9 + U.rand(-1.1, 1.2); // px/tick @ 100 Hz
+          const life = 92 + U.randInt(-20, 20);
           c.fireParticles.push({
-            x: mx + U.rand(-4, 4), y: my + U.rand(-4, 4),
+            x: mx + U.rand(-4, 4), y: my + U.rand(-5, 5),
             vx: dx * spd, vy: dy * spd,
             life, maxLife: life,
           });
         }
-        // Clear rows top-to-bottom as dragon head sweeps down across the 9 rows.
-        this.applyRowSweep(c, c.headY + 165);
+        // Clear rows top-to-bottom synced with descending mouth/fire front.
+        this.applyRowSweep(c, c.headY + 150);
       }
 
       // 0x4192d0: integrate fire particles (drag = 1.0, gravity = 0)

@@ -701,8 +701,6 @@
       this.stoneButton(ctx, 2, 442, 124, 27, this.t("mainMenu"), false, { fontSize: 11 });
       const emptyHole = assets.get("outofhole01");
       if (U.isImgValid(emptyHole)) U.drawImageSafe(ctx, emptyHole, 13, 329, 104, 102);
-      ctx.fillStyle = "rgba(2,8,12,.22)";
-      ctx.fillRect(0, 0, 640, 480);
 
       const sh = app.fx.offset();
       ctx.save();
@@ -734,7 +732,8 @@
           const frame = Math.max(0, Math.min(14, 14 - Math.floor(ratio * 14)));
           if (U.isImgValid(expImg)) {
             const fw = 45, fh = 91;
-            const scale = 1.0 + (1 - ratio) * 0.45;
+            // Lush overlapping plume matching video1.mkv c_05..c_11
+            const scale = 1.25 + (1 - ratio) * 0.72;
             const dw = fw * scale, dh = fh * scale;
             U.drawFrameSafe(ctx, expImg, frame * fw, 0, fw, fh,
               p.x - dw * 0.5, p.y - dh * 0.55, dw, dh);
