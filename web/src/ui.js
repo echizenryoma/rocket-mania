@@ -241,28 +241,53 @@
       ctx.fillStyle = "rgba(4,12,22,.10)"; ctx.fillRect(0, 0, 640, 480);
     }
 
-    drawDragon(ctx, assets, x, y, scale, time) {
-      const bob = Math.sin(time * 1.8) * 4;
+    drawDragon(ctx, assets, x, y, scale, time, opts) {
+      // Exact 1:1 sprite alignment matching video1.mkv menu.png / fire_14.png & RWG 0x416b10:
+      // body.png (180x294) at (0, +40), talkinghead.png or headrotate2.png (180x175) at (0, 0).
+      const o = opts || {};
+      const sc = scale || 1;
+      const bob = o.noBob ? 0 : Math.sin(time * 1.8) * 3.5;
       const body = assets.get("body");
-      const head = assets.get("headrotate1");
+      const headName = o.head || "talkinghead";
+      const head = assets.get(headName) || assets.get("headrotate1");
       const shadow = assets.get("shadow");
-      if (U.isImgValid(shadow)) {
-        ctx.save(); ctx.globalAlpha = 0.3;
-        U.drawImageSafe(ctx, shadow, x - 20, y - 10 + bob, 220 * scale, 360 * scale);
+      const tilt = o.angle != null ? o.angle : Math.sin(time * 0.9) * 0.03;
+
+      ctx.save();
+      ctx.translate(x, y + bob);
+      ctx.scale(sc, sc);
+
+      if (o.aura) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const aura = ctx.createRadialGradient(90, 155, 25, 90, 155, 135);
+        aura.addColorStop(0, "rgba(255,250,240,0.28)");
+        aura.addColorStop(1, "rgba(255,250,240,0)");
+        ctx.fillStyle = aura;
+        ctx.beginPath(); ctx.arc(90, 155, 135, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
-      if (U.isImgValid(body)) U.drawImageSafe(ctx, body, x, y + bob, 220 * scale, 360 * scale);
-      else {
+
+      if (U.isImgValid(shadow)) {
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        U.drawImageSafe(ctx, shadow, 0, 40, 180, 294);
+        ctx.restore();
+      }
+      if (U.isImgValid(body)) {
+        U.drawImageSafe(ctx, body, 0, 40, 180, 294);
+      } else {
         ctx.fillStyle = "#3fbf8a";
-        ctx.beginPath(); ctx.ellipse(x + 110 * scale, y + 260 * scale, 75 * scale, 95 * scale, 0, 0, 6.28); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(90, 220, 62, 82, 0, 0, 6.28); ctx.fill();
       }
       if (U.isImgValid(head)) {
         ctx.save();
-        ctx.translate(x + 40 * scale, y + 50 * scale + bob * 1.4);
-        ctx.rotate(Math.sin(time * 0.9) * 0.04);
-        U.drawImageSafe(ctx, head, 0, 0, 180 * scale, 175 * scale);
+        ctx.translate(90, 108);
+        ctx.rotate(tilt);
+        U.drawImageSafe(ctx, head, -90, -108, 180, 175);
         ctx.restore();
       }
+      ctx.restore();
     }
 
     /* ---------- screens ---------- */
@@ -296,32 +321,38 @@
 
     drawLoading() {
       const app = this.app, ctx = app.ctx, assets = app.assets;
-      const g = ctx.createLinearGradient(0, 0, 0, 480);
-      g.addColorStop(0, "#08152b"); g.addColorStop(0.55, "#274b72"); g.addColorStop(1, "#5a3a2a");
-      ctx.fillStyle = g; ctx.fillRect(0, 0, 640, 480);
-      for (let i = 0; i < 50; i++) {
-        ctx.fillStyle = "rgba(255,245,220," + (0.15 + (i % 4) * 0.15) + ")";
-        ctx.fillRect((i * 131) % 640, (i * 79) % 300, 1.5, 1.5);
+      const splash = assets.get("loadinggraphic");
+      if (U.isImgValid(splash)) {
+        U.coverImage(ctx, splash, 0, 0, 640, 480);
+      } else {
+        const g = ctx.createLinearGradient(0, 0, 0, 480);
+        g.addColorStop(0, "#e9dcc0"); g.addColorStop(1, "#cbb892");
+        ctx.fillStyle = g; ctx.fillRect(0, 0, 640, 480);
+        U.text(ctx, this.t("appTitle"), 320, 82, {
+          font: "bold 54px " + this.font("title"), align: "center",
+          fill: "#b82214", stroke: "#ffe7a8", strokeWidth: 6,
+        });
       }
-      this.drawDragon(ctx, assets, 250, 120, 1.1, app.time);
-      U.text(ctx, this.t("appTitle"), 320, 82, {
-        font: "bold 54px " + this.font("title"), align: "center",
-        fill: GOLD, stroke: "#3a1206", strokeWidth: 9, shadow: "rgba(0,0,0,.5)", shadowY: 5,
-      });
-      U.text(ctx, this.t("loadingAssets"), 320, 380, {
-        font: "16px " + this.font("display"), align: "center", fill: CREAM,
-        stroke: "rgba(0,0,0,.6)", strokeWidth: 3,
-      });
-      const pct = app.loadTotal ? app.loadLoaded / app.loadTotal : 0;
-      ctx.fillStyle = "rgba(10,20,16,.65)";
-      U.roundRect(ctx, 190, 400, 260, 24, 12); ctx.fill();
-      ctx.strokeStyle = "rgba(255,220,140,.6)"; ctx.lineWidth = 2; ctx.stroke();
-      const bg = ctx.createLinearGradient(194, 0, 446, 0);
-      bg.addColorStop(0, "#ffb43a"); bg.addColorStop(1, "#ffe68a");
+      // Exact progress bar rect measured from video/video1.mkv f_05.png -> (155, 407, 329, 17)
+      const pct = app.loadTotal ? U.clamp(app.loadLoaded / app.loadTotal, 0, 1) : 0;
+      const bx = 155, by = 407, bw = 329, bh = 17;
+      ctx.save();
+      ctx.fillStyle = "rgba(186,154,104,0.85)";
+      ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+      ctx.strokeStyle = "#8a5a24";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(bx - 1, by - 1, bw + 2, bh + 2);
+      const fillW = Math.max(4, Math.round(bw * pct));
+      const bg = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+      bg.addColorStop(0, "#e69a28");
+      bg.addColorStop(0.5, "#f7c43e");
+      bg.addColorStop(1, "#d95b1e");
       ctx.fillStyle = bg;
-      U.roundRect(ctx, 194, 404, Math.max(4, 252 * pct), 16, 8); ctx.fill();
-      U.text(ctx, Math.round(pct * 100) + "%", 320, 447, {
-        font: "bold 13px " + this.font("display"), align: "center", fill: CREAM,
+      ctx.fillRect(bx, by, fillW, bh);
+      ctx.restore();
+      U.text(ctx, pct >= 1 ? this.t("clickToStart").toUpperCase() : this.t("loadingAssets"), 320, 452, {
+        font: "bold 20px " + this.font("display"), align: "center",
+        fill: "#b82a18", stroke: "rgba(255,244,218,0.85)", strokeWidth: 2,
       });
     }
 
@@ -349,7 +380,12 @@
       lg.addColorStop(0, "rgba(6,18,18,.82)"); lg.addColorStop(1, "rgba(6,18,18,0)");
       ctx.fillStyle = lg; ctx.fillRect(0, 0, 300, 480);
 
-      this.drawDragon(ctx, assets, 235, 130, 1.05, app.time);
+      // Opening swoop matching video/video1.mkv open_sheet.png row 3:
+      // dragon glides in softly from left to sit at (165, 86) beside menu buttons.
+      const enter = U.easeOutBack(U.clamp(this.menuTime / 0.75, 0, 1));
+      const dx = U.lerp(130, 165, enter);
+      const dy = U.lerp(42, 86, enter);
+      this.drawDragon(ctx, assets, dx, dy, 1.0, app.time, { head: "talkinghead", aura: true });
 
       U.text(ctx, this.t("appTitle"), 320, 62, {
         font: "bold 56px " + this.font("title"), align: "center",
@@ -665,150 +701,103 @@
       this.stoneButton(ctx, 2, 442, 124, 27, this.t("mainMenu"), false, { fontSize: 11 });
       const emptyHole = assets.get("outofhole01");
       if (U.isImgValid(emptyHole)) U.drawImageSafe(ctx, emptyHole, 13, 329, 104, 102);
-      ctx.fillStyle = "rgba(2,8,12,.28)";
+      ctx.fillStyle = "rgba(2,8,12,.22)";
       ctx.fillRect(0, 0, 640, 480);
 
-      // The breath sweeps the board one row at a time; this band marks (and
-      // lights up) the row currently being consumed.
-      const sweepStart = c.sweepStart != null ? c.sweepStart : 1.05;
-      const rowSweep = c.rowSweep || 0.19;
-      const rowIdx = Math.floor((t - sweepStart) / rowSweep);
-      if (g.board && rowIdx >= 0 && rowIdx < g.board.rows) {
-        const bx = C.GRID.x, bw = g.board.cols * g.board.tile;
-        const by = C.GRID.y + rowIdx * g.board.tile;
-        const th = g.board.tile;
+      const sh = app.fx.offset();
+      ctx.save();
+      ctx.translate(sh.x, sh.y);
+
+      // Dust puffs spawned on cleared rows (RocketMania.RWG 0x41d420 state==3, subtype==2)
+      const dust = assets.get("dust_glow");
+      if (c.puffs && c.puffs.length) {
+        for (const pf of c.puffs) {
+          const frame = Math.min(2, Math.floor(pf.ticks / 11));
+          if (U.isImgValid(dust)) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0.1, 1 - pf.ticks / 33);
+            U.drawFrameSafe(ctx, dust, frame * 42, 0, 42, 42, pf.x, pf.y, 42, 42);
+            ctx.restore();
+          }
+        }
+      }
+
+      // Authentic dragon fire particle stream (RocketMania.RWG 0x4194d0 case 0):
+      // additive 15-frame explosion.png (675x91, 45x91 per frame), frame = 14 - ftol(life/maxLife * 14).
+      const expImg = assets.get("explosion");
+      const particles = c.fireParticles || [];
+      if (particles.length) {
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        const bg = ctx.createLinearGradient(bx, 0, bx + bw, 0);
-        bg.addColorStop(0, "rgba(255,250,210,.18)");
-        bg.addColorStop(0.45, "rgba(255,220,120,.6)");
-        bg.addColorStop(0.8, "rgba(255,150,50,.4)");
-        bg.addColorStop(1, "rgba(255,90,20,.08)");
-        ctx.fillStyle = bg;
-        ctx.fillRect(bx, by, bw, th);
-        ctx.fillStyle = "rgba(255,255,235,.85)";
-        ctx.fillRect(bx, by + th / 2 - 1, bw, 2);
-        const flame = assets.get("matchflame");
-        if (U.isImgValid(flame)) {
-          const frame = Math.floor(t * 18) % 10;
-          for (let i = 0; i < 9; i++) {
-            const size = 34 + (i % 3) * 9;
-            ctx.globalAlpha = 0.75;
-            U.drawFrameSafe(ctx, flame, frame * 50, 0, 50, 60,
-              bx + 8 + i * 32 - size / 2, by + th / 2 - size * 0.58, size, size * 1.2);
+        for (const p of particles) {
+          const ratio = Math.max(0, Math.min(1, p.life / Math.max(1, p.maxLife)));
+          const frame = Math.max(0, Math.min(14, 14 - Math.floor(ratio * 14)));
+          if (U.isImgValid(expImg)) {
+            const fw = 45, fh = 91;
+            const scale = 1.0 + (1 - ratio) * 0.45;
+            const dw = fw * scale, dh = fh * scale;
+            U.drawFrameSafe(ctx, expImg, frame * fw, 0, fw, fh,
+              p.x - dw * 0.5, p.y - dh * 0.55, dw, dh);
+          } else {
+            const rad = 10 + (1 - ratio) * 28;
+            ctx.fillStyle = "rgba(255," + Math.floor(100 + ratio * 155) + ",30," + (ratio * 0.7) + ")";
+            ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.fill();
           }
         }
         ctx.restore();
       }
 
-      const p = U.clamp(t / 0.85, 0, 1);
-      const scale = U.clamp(U.lerp(0.35, 1.3, U.easeOutBack(p)), 0.35, 1.5);
-      const hx = U.lerp(8, 6, U.easeOutCubic(p));
-      const hy = U.lerp(360, 110, U.easeOutBack(p));
-      const head = assets.get(t < 0.92 ? "headrotate1" : "headrotate2");
-      const sh = app.fx.offset();
-      ctx.save();
-      ctx.translate(sh.x, sh.y);
-      const glow = assets.get("coinglow");
-      if (U.isImgValid(glow)) {
-        ctx.save();
-        ctx.globalCompositeOperation = "lighter";
-        ctx.globalAlpha = 0.28 + 0.12 * Math.sin(t * 8);
-        U.drawImageSafe(ctx, glow, hx - 60, hy - 50, 300, 300);
-        ctx.restore();
-      }
-      if (U.isImgValid(head)) {
-        U.drawImageSafe(ctx, head, hx, hy, 180 * scale, 175 * scale);
-      } else {
-        ctx.fillStyle = "#3fbf8a";
-        ctx.beginPath(); ctx.ellipse(190, 220, 140, 110, 0, 0, 6.28); ctx.fill();
-      }
-
-      if (t >= 0.95 && t < 3.0) {
-        const fadeIn = U.clamp((t - 0.95) / 0.22, 0, 1);
-        const fadeOut = U.clamp((3.0 - t) / 0.3, 0, 1);
-        const intensity = Math.min(fadeIn, fadeOut);
-        if (intensity > 0) {
-          this.drawDragonFire(ctx, assets, hx + 152 * scale, hy + 118 * scale, intensity, t);
+      // Full dragon body + side-profile head (matching video1.mkv fire_05..fire_12.png):
+      // body.png (180x294) sits right behind headrotate2.png (180x175) with white aura.
+      const hx = c.headX != null ? c.headX : 48;
+      const hy = c.headY != null ? c.headY : 180;
+      this.drawDragon(ctx, assets, hx, hy, 1.0, t, {
+        head: c.fireStarted && c.emitLeft > 0 ? "headrotate2" : "headrotate1",
+        angle: c.angle || 0,
+        noBob: true,
+        aura: true,
+      });
+      if (c.fireStarted && c.emitLeft > 0) {
+        const glow = assets.get("coinglow");
+        if (U.isImgValid(glow)) {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = 0.48 + 0.14 * Math.sin(t * 22);
+          U.drawImageSafe(ctx, glow, hx + 90, hy + 46, 130, 130);
+          ctx.restore();
         }
       }
       ctx.restore();
 
-      // Leap flash and the warm light spilling across the screen.
-      if (t < 1.15) {
-        const flash = Math.max(0, 1 - Math.abs(t - 0.92) / 0.23) * 0.4;
+      // Bold golden "Level Up!" banner floating across the board (video1.mkv fire_04..12)
+      if (t >= 0.4 && t < 4.0) {
+        const pop = U.easeOutBack(U.clamp((t - 0.4) / 0.35, 0, 1));
+        ctx.save();
+        ctx.translate(366, 200);
+        ctx.scale(pop, pop);
+        U.text(ctx, this.t("levelUpTitle"), 0, 0, {
+          font: "bold 46px " + this.font("title"), align: "center",
+          fill: "#ffca36", stroke: "#5a1406", strokeWidth: 8, shadow: "rgba(0,0,0,.6)", shadowY: 4,
+        });
+        ctx.restore();
+      }
+
+      // Leap flash and warm ambient firelight spill
+      if (c.fireStarted && t < 1.25) {
+        const flash = Math.max(0, 1 - Math.abs(t - 1.02) / 0.23) * 0.35;
         if (flash > 0) {
           ctx.fillStyle = "rgba(255,236,170," + flash + ")";
           ctx.fillRect(0, 0, 640, 480);
         }
       }
-      if (t >= 1.0 && t < 3.0) {
-        const alpha = 0.055 * Math.min(1, (t - 1.0) / 0.2) * Math.min(1, (3.0 - t) / 0.3);
-        ctx.fillStyle = "rgba(255,112,30," + alpha + ")";
+      if (c.emitLeft > 0) {
+        ctx.fillStyle = "rgba(255,112,30,0.06)";
         ctx.fillRect(0, 0, 640, 480);
       }
       if (t > 4.0) {
-        ctx.fillStyle = "rgba(18,10,6," + U.clamp((t - 4.0) / 0.45, 0, 1) * 0.85 + ")";
+        ctx.fillStyle = "rgba(18,10,6," + U.clamp((t - 4.0) / 0.48, 0, 1) * 0.85 + ")";
         ctx.fillRect(0, 0, 640, 480);
       }
-    }
-
-    drawDragonFire(ctx, assets, ox, oy, intensity, t) {
-      const flare = 0.82 + 0.18 * Math.sin(t * 28);
-      const spread = (96 + 128 * intensity) * flare;
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      const glow = assets.get("coinglow");
-      if (U.isImgValid(glow)) {
-        ctx.globalAlpha = 0.9 * intensity;
-        U.drawImageSafe(ctx, glow, ox - 55, oy - 55, 110, 110);
-        ctx.globalAlpha = 1;
-      }
-      const g = ctx.createLinearGradient(ox, oy, 650, oy);
-      g.addColorStop(0, "rgba(255,250,205," + 0.96 * intensity + ")");
-      g.addColorStop(0.22, "rgba(255,210,90," + 0.86 * intensity + ")");
-      g.addColorStop(0.62, "rgba(255,112,28," + 0.58 * intensity + ")");
-      g.addColorStop(1, "rgba(255,40,0,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(ox, oy - 8);
-      ctx.lineTo(650, oy - spread);
-      ctx.lineTo(650, oy + spread);
-      ctx.lineTo(ox, oy + 8);
-      ctx.closePath();
-      ctx.fill();
-
-      const core = ctx.createLinearGradient(ox, oy, 650, oy);
-      core.addColorStop(0, "rgba(255,255,238," + 0.95 * intensity + ")");
-      core.addColorStop(0.45, "rgba(255,236,150," + 0.55 * intensity + ")");
-      core.addColorStop(1, "rgba(255,170,40,0)");
-      ctx.fillStyle = core;
-      ctx.beginPath();
-      ctx.moveTo(ox, oy - 3);
-      ctx.lineTo(650, oy - spread * 0.34);
-      ctx.lineTo(650, oy + spread * 0.34);
-      ctx.lineTo(ox, oy + 3);
-      ctx.closePath();
-      ctx.fill();
-
-      const flame = assets.get("matchflame");
-      if (U.isImgValid(flame)) {
-        for (let i = 0; i < 10; i++) {
-          const x = ox + 18 + i * 30;
-          const y = oy + Math.sin(t * 15 + i * 1.7) * (9 + i * 4);
-          const size = 34 + i * 9 * intensity;
-          const frame = (Math.floor(t * 18) + i) % 10;
-          ctx.globalAlpha = 0.85 * intensity;
-          U.drawFrameSafe(ctx, flame, frame * 50, 0, 50, 60,
-            x - size / 2, y - size * 0.62, size, size * 1.2);
-        }
-        const big = 128 * intensity;
-        ctx.globalAlpha = 0.75 * intensity;
-        const bigFrame = (Math.floor(t * 18) + 3) % 10;
-        U.drawFrameSafe(ctx, flame, bigFrame * 50, 0, 50, 60,
-          640 - big * 0.55, oy - big * 0.55, big, big * 1.2);
-      }
-      ctx.restore();
     }
 
     drawLevelUp() {
@@ -817,7 +806,7 @@
       U.coverImage(ctx, assets.get("RankBackground"), 0, 0, 640, 480);
       ctx.fillStyle = "rgba(4,10,12,.35)"; ctx.fillRect(0, 0, 640, 480);
       this.vignette(ctx);
-      this.drawDragon(ctx, assets, 486, 196, 0.72, app.time);
+      this.drawDragon(ctx, assets, 438, 128, 0.92, app.time, { head: "talkinghead", aura: true });
       U.text(ctx, this.t("wellDone"), 320, 56, {
         font: "bold 52px " + this.font("title"), align: "center",
         fill: "#ffb52e", stroke: "#5a1406", strokeWidth: 9, shadow: "rgba(0,0,0,.6)", shadowY: 5,

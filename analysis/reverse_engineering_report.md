@@ -323,3 +323,23 @@ pipeline was decompiled (`0x42bdb0`, `0x41e770`, `0x41e630`, `0x41ec20`, `0x41d6
 | Spark & match flame sprites (`0x41d670`, `0x41ec20`) | Additive `matchflame.png`; sparks pick `rand()%10` every draw, left rail uses `(((tick%100)/10)+(y%7)+(y%5)+(y%3))%10` | **Restored** (`board_draw.js`) |
 | Idle item pulses (`0x41d670`) | Coin glint every `800` ticks (`101`-tick sin), Bomb `+36%` pulse (`50/800`), Clock `+15%` pulse (`100/800`) | **Restored** (`board_draw.js`) |
 | Rocket flight (`0x425a80`, `0x422df0`) | Linear lerp `(x,y) -> (x+200,y-200)` at `0.015`/tick (`~0.667 s`), exhaust at `(-10, +45)` | **Restored** (`fx.js`) |
+
+## 14. Level-Clear Dragon Firebreathing Cinematic RE & Restoration (2026-12-21)
+
+Decompiled from `source/RocketMania.RWG` (`0x425940`, `0x4163a0`, `0x416470`, `0x4164f0`,
+`0x4166b0`, `0x416b10`, `0x428de0`, `0x4172f0` preset `0`, `0x419020`, `0x4192d0`, `0x4194d0`).
+
+| Component | Original `RocketMania.RWG` (Ghidra 12.2) | Web Port Implementation |
+|---|---|---|
+| Cinematic timeline (`0x425940`, `0x426f40`) | `400` ticks (`4.00 s`) @ 100 Hz; `board+0x44c=500` (`5.0 s` tile jitter `±1 px`); cue at `t=0.40 s`, fire starts at `t=1.00 s` (`300` ticks = `3.00 s`), ends at `t=4.00 s` | **Restored** (`main.js`, `board_draw.js`) |
+| Dragon head spring (`0x4163a0`, `0x4166b0`) | Starts `(200, -200)`, targets `(70, 310)` (`k=0.0025`, `damp=0.94`), tilt `angleVel = angleVel*0.99 + ax*0.01 - angle*0.0004`; exits to `(420, 80)` at `t=4.00 s` | **Restored** (`main.js`, `ui.js`) |
+| Fire particle emitter (`0x4172f0` preset `0`, `0x419020`, `0x4192d0`) | Mouth `(headX+145, headY+95)`; `1` particle/tick (`100/s`) for `300` ticks; dir `normalize(2.5±0.3, 1.0±0.4)`, speed `2.5±1.0` px/tick, drag `1.0`, gravity `0`, life `100±20` ticks | **Restored** (`main.js`, `config.js`) |
+| Fire sprite sheet (`0x4194d0` case 0) | Additive `explosion.png` (`675×91`, 15 frames `45×91`), frame `14 - floor((life/maxLife) * 14)` | **Restored** (`config.js`, `ui.js`) |
+| Row sweep & puff (`0x416470`, `0x428de0`, `0x41d420`) | `rowsToClear = clamp(floor((headY+75 - 30) / 42), 0, 9)`; cleared tiles spawn 3-frame `dust_glow.png` puff (`11` ticks/frame) | **Restored** (`main.js`, `ui.js`) |
+
+## 15. Original Video Alignment (`video/video1.mkv`, 2026-12-21)
+
+Verified frame-by-frame against a 77 s capture of the shipped original game:
+- **Opening splash (`5–7 s`)**: Uses `loadinggraphic.png` (640×480) with the measured amber-gold progress bar at `(155, 407, 329, 17)` and `"CLICK HERE TO PLAY!"` below; menu dragon glides in smoothly from the left onto `(165, 86)`.
+- **Dragon head & body alignment (`menu.png`, `fire_05..14.png`)**: `body.png` (`180×294`) and `talkinghead.png` / `headrotate2.png` (`180×175`) render at **1:1 ratio** (no stretching) with `(0, +40)` vertical offset and a soft white halo aura. During level-clear firebreathing, `body.png` renders behind `headrotate2.png` and sweeps down beside the left pole (`(95,-170) → (48,235)`) while firing an upward-to-horizontal billowing `explosion.png` plume under the bold golden `"Level Up!"` banner.
+- **Rocket exhaust (`fire_01..02.png`)**: Launched rockets now trail additive 15-frame `explosion.png` fireball puffs down-left behind each rocket.

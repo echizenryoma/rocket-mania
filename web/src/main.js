@@ -130,6 +130,7 @@
                 timeBonus: 1240, coinBonus: 0, upgrades: 2,
                 rankKey: "rankPerformer", nextRank: { t: 320000 },
               });
+              for (let k = 0; k < 220; k++) this.stepCinematicTick(this.cinematic);
               this.cinematic.t = 2.2;
               this.cinematic.freeze = true;
             } else if (uiProbe === "dragon") {
@@ -222,66 +223,157 @@
       this.game.state = "levelclear";
       this.game.paused = false;
       const b = this.game.board;
-      if (b) { b.phase = "idle"; b.burn = null; b.ready = false; b.igniteTimer = 0; }
+      if (b) {
+        b.phase = "idle"; b.burn = null; b.sparks = []; b.ready = false; b.igniteTimer = 0;
+        // RocketMania.RWG 0x425940: board+0x44c = 500 (5.0s tile jitter during clear)
+        b.clearShake = 5.0;
+      }
+      // RocketMania.RWG 0x425940 + 0x4163a0 + 0x4166b0 + 0x4172f0 (preset 0):
+      // 4.00s (400 ticks @ 100 Hz) cinematic; dragon swoops from (200,-200) -> (70,310)
+      // on a damped spring (k=0.0025, damp=0.94), spraying 100/s explosion.png fireballs.
       this.cinematic = {
-        t: 0, dur: 4.6, result,
-        fireStarted: false, ended: false,
-        clearedRows: 0, sweepStart: 1.05, rowSweep: 0.19,
+        t: 0, dur: 4.5, result,
+        tickAccum: 0, tickCount: 0,
+        fireStarted: false, roarCued: false, ended: false,
+        clearedRows: 0,
+        headX: 110, headY: -180,
+        targetX: 110, targetY: -180,
+        vx: 0, vy: 0,
+        angle: 0, angleVel: 0,
+        emitLeft: 0,
+        fireParticles: [],
+        puffs: [],
       };
       this.fx.shake(3, 0.3);
+    }
+
+    stepCinematicTick(c) {
+      c.tickCount++;
+      const t = c.tickCount * 0.01;
+      // 0x426f40: timer==360 (0.40s) warm-up roar cue
+      if (c.tickCount === 40 && !c.roarCued) {
+        c.roarCued = true;
+        this.fx.shake(2.5, 0.25);
+      }
+      // 0x426f40 + 0x4163a0 + video1.mkv fire_04..12:
+      // Dragon swoops down from top-left keeping both head & coiled body visible beside left pole.
+      if (c.tickCount === 100 && !c.fireStarted) {
+        c.fireStarted = true;
+        c.headX = 95; c.headY = -170;
+        c.targetX = 48; c.targetY = 235;
+        c.emitLeft = 300; // 300 ticks = 3.00s
+        RM.Audio.play("dragon", { volume: 0.85, force: true });
+        this.fx.shake(6, 0.55);
+      }
+      // 0x4166b0: exact damped spring physics for dragon head & tilt
+      const ax = (c.targetX - c.headX) * 0.0025;
+      c.vx = (c.vx + ax) * 0.94;
+      c.angleVel = c.angleVel * 0.99 + ax * 0.01;
+      c.angle += c.angleVel;
+      c.angleVel -= c.angle * 0.0004;
+      const ay = (c.targetY - c.headY) * 0.0025;
+      c.vy = (c.vy + ay) * 0.94;
+      c.headX += c.vx;
+      c.headY += c.vy;
+
+      // 0x416470 + video1.mkv fire_05..12:
+      // Fire sprays rightward & slightly upward (-0.55 when high -> -0.05 at bottom)
+      // from dragon mouth (headX+148, headY+104), billowing across the whole board.
+      if (c.emitLeft > 0) {
+        c.emitLeft--;
+        const mx = c.headX + 148;
+        const my = c.headY + 104;
+        const heightNorm = U.clamp((c.headY - 20) / 220, 0, 1);
+        const baseDy = U.lerp(-0.95, 0.08, heightNorm);
+        let dx = 2.6 + U.rand(-0.3, 0.3);
+        let dy = baseDy + U.rand(-0.42, 0.42);
+        const len = Math.hypot(dx, dy) || 1;
+        dx /= len; dy /= len;
+        const spd = 2.8 + U.rand(-1.0, 1.0); // px/tick @ 100 Hz
+        const life = 95 + U.randInt(-20, 20);
+        if (c.fireParticles.length < 240) {
+          c.fireParticles.push({
+            x: mx + U.rand(-4, 4), y: my + U.rand(-4, 4),
+            vx: dx * spd, vy: dy * spd,
+            life, maxLife: life,
+          });
+        }
+        // Clear rows top-to-bottom as dragon head sweeps down across the 9 rows.
+        this.applyRowSweep(c, c.headY + 165);
+      }
+
+      // 0x4192d0: integrate fire particles (drag = 1.0, gravity = 0)
+      for (let i = c.fireParticles.length - 1; i >= 0; i--) {
+        const p = c.fireParticles[i];
+        p.life--;
+        if (p.life < 0) { c.fireParticles.splice(i, 1); continue; }
+        p.x += p.vx;
+        p.y += p.vy;
+      }
+
+      // 0x41d420 state==3, subtype==2: dust puff 3 frames at 11 ticks/frame
+      for (let i = c.puffs.length - 1; i >= 0; i--) {
+        const pf = c.puffs[i];
+        pf.ticks++;
+        if (pf.ticks >= 33) c.puffs.splice(i, 1);
+      }
+
+      // 0x4164f0 + 0x425980: timer==0 (4.00s) sweep remaining rows & exit head
+      if (c.tickCount === 400 && !c.ended) {
+        c.ended = true;
+        c.targetX = 420; c.targetY = 80;
+        this.applyRowSweep(c, 1000);
+        const b = this.game.board;
+        if (b) b.clearShake = 0;
+        this.fx.firework(500, 140, 1.3, false);
+        this.fx.firework(570, 210, 1.1, true);
+        this.game.sfx("crowd1", { volume: 0.4 });
+      }
+      if (t >= c.dur) return true;
+      return false;
     }
 
     updateCinematic(dt) {
       const c = this.cinematic;
       if (!c) { this.showLevelUp(this.levelResult); return; }
+      const b = this.game.board;
+      if (b && b.clearShake > 0) b.clearShake = Math.max(0, b.clearShake - dt);
       if (c.freeze) {
         this.fx.update(dt);
-        this.applyRowSweep(c);
         return;
       }
       c.t += dt;
       this.fx.update(dt);
-      if (c.t >= 0.95 && !c.fireStarted) {
-        c.fireStarted = true;
-        RM.Audio.play("dragon", { volume: 0.85, force: true });
-        this.fx.shake(6, 0.5);
+      c.tickAccum += Math.min(dt, 0.15);
+      let done = false;
+      while (c.tickAccum >= 0.01) {
+        c.tickAccum -= 0.01;
+        if (this.stepCinematicTick(c)) { done = true; break; }
       }
-      // The fire breath sweeps the board top-to-bottom and consumes one row at
-      // a time; by the end of the cinematic no fuse tile is left.
-      this.applyRowSweep(c);
-      if (c.t >= 1.0 && c.t < 3.0 && Math.random() < 0.9) {
-        const ox = 352 + U.rand(-24, 24);
-        const oy = 300 + U.rand(-34, 34);
-        this.fx.spark(ox, oy, U.choice(["#fff2b0", "#ffcf5a", "#ff8a2a"]), 1, 280, {
-          angle: U.rand(-0.3, 0.3), gravity: -28, up: 12,
-        });
-      }
-      if (c.t >= 3.2 && !c.ended) {
-        c.ended = true;
-        this.fx.firework(500, 140, 1.3, false);
-        this.fx.firework(570, 210, 1.1, true);
-        this.game.sfx("crowd1", { volume: 0.4 });
-      }
-      if (c.t >= c.dur) {
+      if (done || c.t >= c.dur) {
         const result = c.result;
+        if (b) b.clearShake = 0;
         this.cinematic = null;
         this.showLevelUp(result);
       }
     }
 
-    applyRowSweep(c) {
+    applyRowSweep(c, sweepY) {
       const b = this.game.board;
-      if (!b || c.t < c.sweepStart) return;
-      const target = Math.min(b.rows, Math.floor((c.t - c.sweepStart) / c.rowSweep) + 1);
+      if (!b) return;
+      // Exact formula from RocketMania.RWG 0x428de0: floor((sweepY - 30) / 42)
+      let target = Math.floor((sweepY - 30) / 42);
+      if (target < 0) target = 0;
+      if (target > b.rows) target = b.rows;
       while (c.clearedRows < target) {
         const r = c.clearedRows;
         for (let col = 0; col < b.cols; col++) {
           const tile = b.grid[r][col];
           if (!tile) continue;
-          const x = C.GRID.x + col * b.tile + b.tile / 2;
-          const y = C.GRID.y + r * b.tile + b.tile / 2;
-          this.fx.smoke(x, y, "rgba(255,190,90,.32)", 1);
-          if (col % 2 === 0) this.fx.spark(x, y, "#ffcf5a", 2, 80, { gravity: 120 });
+          const x = C.GRID.x + col * b.tile;
+          const y = C.GRID.y + r * b.tile;
+          c.puffs.push({ x, y, ticks: 0 });
+          if (col % 2 === 0) this.fx.spark(x + 21, y + 21, "#ffcf5a", 2, 85, { gravity: 120 });
           b.grid[r][col] = null;
         }
         c.clearedRows++;

@@ -205,13 +205,13 @@
     },
     // Ordered sprite manifest used by AssetManager (paths under assets/images).
     IMAGES: [
-      "nightsky", "daysky", "selectback", "RankBackground", "halloffame03", "column",
+      "loadinggraphic", "nightsky", "daysky", "selectback", "RankBackground", "halloffame03", "column",
       "tile2", "ground", "city", "poleleft", "poleright", "dialog", "darkbutton",
       "checkboxes", "slidertrack", "sliderthumb", "editbox", "wire", "jar", "sun",
       "body", "headrotate1", "headrotate2", "talkinghead", "talkingheadmouths",
       "shadow", "rocketx", "rocket01", "rocket02", "rocket03", "rocket04", "rocket05",
       "rocket06", "rocket07", "rocket08", "rocket09", "rocket10", "rocket-glow_glow",
-      "match-glow_glow", "matchflame", "explosion-strip_glow", "fireworksnova1_glow",
+      "match-glow_glow", "matchflame", "explosion", "explosion-strip_glow", "fireworksnova1_glow",
       "fireworksrotate1_glow", "sparkle_glow", "dust_glow", "rankstrip",
       "lanternon", "lanterndim", "lanternoff", "lanternfrozen",
       "highlight", "highlightwarning", "highlightdanger", "hintonpiece", "greenbox",

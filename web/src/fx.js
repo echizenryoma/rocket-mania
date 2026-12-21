@@ -135,12 +135,19 @@
         r.x = r.sx + (r.tx - r.sx) * p;
         r.y = r.sy + (r.ty - r.sy) * p;
         r.trail += dt;
-        if (r.trail > 0.025) {
+        if (r.trail > 0.018) {
           r.trail = 0;
-          // 0x425a80 exhaust emitter attached at (x - 10, y + 45)
-          const ex = r.x - 10, ey = r.y + r.size * 0.45;
-          this.spark(ex, ey, "#ffc46b", 2, 45, { angle: Math.PI * 0.72, gravity: 40, up: 0 });
-          this.smoke(ex, ey, "rgba(235,230,215,0.28)", 1);
+          // 0x425a80 + video1.mkv fire_01..02: blazing explosion.png fireball plume behind rocket
+          const ex = r.x - 14, ey = r.y + r.size * 0.42;
+          if (this.particles.length < this.maxParticles) {
+            this.particles.push({
+              kind: "fireball", x: ex + U.rand(-3, 3), y: ey + U.rand(-3, 3),
+              vx: U.rand(-35, -10), vy: U.rand(15, 45),
+              life: U.rand(0.28, 0.46), max: 0.46, size: U.rand(0.85, 1.15),
+              gravity: 0, drag: 0.96,
+            });
+          }
+          this.spark(ex, ey, "#ffc46b", 1, 45, { angle: Math.PI * 0.72, gravity: 40, up: 0 });
         }
         if (r.progress >= 1) {
           if (!r.fired) {
@@ -183,6 +190,20 @@
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.size * (0.6 + a * 0.6), 0, Math.PI * 2);
           ctx.fill();
+        } else if (p.kind === "fireball") {
+          const expImg = assets && assets.get("explosion");
+          const frame = Math.max(0, Math.min(14, 14 - Math.floor(a * 14)));
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = Math.min(1, a * 1.4);
+          if (U.isImgValid(expImg)) {
+            const s = p.size || 1;
+            const dw = 45 * s, dh = 91 * s;
+            U.drawFrameSafe(ctx, expImg, frame * 45, 0, 45, 91,
+              p.x - dw * 0.5, p.y - dh * 0.5, dw, dh);
+          } else {
+            ctx.fillStyle = "#ffae38";
+            ctx.beginPath(); ctx.arc(p.x, p.y, 12 * (p.size || 1), 0, Math.PI * 2); ctx.fill();
+          }
         } else if (p.kind === "smoke") {
           ctx.fillStyle = p.color;
           ctx.beginPath();

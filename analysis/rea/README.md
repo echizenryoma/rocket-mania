@@ -159,6 +159,15 @@ registered by another mechanism.
 | `procedure_pseudo_code` `0x42bdb0` | `ev_024770b04ecd5df058109ac6cca7864ebee03a74b5b8ca98091cbdfaea286222` | `LoadingThreadProc` (7 HSV hue-shifted pipe tables generated from `pipes.png`) |
 | `read_bytes` `0x4c4cf0` | `ev_6c00b855defd7140f077d6c3d830b253ac44d7c099e6832620a0faf8df2bfb71` | Spark overshoot fraction `0.5` (`0x3fe0000000000000`) |
 | `read_bytes` `0x4c7a88` | `ev_554e70e8a985e55a6a47c269f8697fda6481fbdbd493f70e4cd9caf7db3f1e3a` | Grace alpha step `1/66 = 0.0151515…` |
+| `procedure_pseudo_code` `0x425940` | `ev_3ff1b8e14de86e72b71b137f97830c9ff63ee6e89c85105c0ff0b4f8b529c6d9` | `StartLevelClear` (`board+0x44c=500`, `timer=400`, calls `0x416e50`) |
+| `procedure_pseudo_code` `0x4163a0` | `ev_3c44f8d9740f3b94dd4bac433ae8f0ad63dfaa045e6ea28f44938ba900701586` | `StartDragonFire` (`Move(200,-200)` -> `(70,310)`, emitter 0, count `300`, sfx `8`) |
+| `procedure_pseudo_code` `0x416470` | `ev_b4b792e947aacef5d39b2ca50a7a3b942c77be9b45401b251cab7846c7794c4d` | `UpdateDragonFire` (mouth `(headX+145, headY+95)`, clears rows at `headY+75`) |
+| `procedure_pseudo_code` `0x4164f0` | `ev_0072c03c882feb14c7dd969b6bc6595a4b9457606b6c8c855ab9ab889ec51137` | `EndDragonFire` (target `(420,80)`, removes fire emitter) |
+| `procedure_pseudo_code` `0x4166b0` | `ev_f55ab8c26ad677029e85411739c6dc0613a5c5d8145d24564fdfa256c6dc1fdd` | `TalkingHead::Update` (spring `k=0.0025, damp=0.94`, tilt `ax*0.01`) |
+| `procedure_pseudo_code` `0x428de0` | `ev_122f71712f0c9676136f5e7fc1b2a006f0bcf8c256a517586495975581303fec` | `DestroyRowsByY` (`floor((y-30)/42)`, spawns dust puff subtype `2`) |
+| `procedure_pseudo_code` `0x419020` | `ev_3721b91bc2ca3c7fc48076d7a1535829fadf9088ea20e453c57e03d72229754f` | `Emitter::Emit` (normalized dir + speed ± var + life ± var) |
+| `procedure_pseudo_code` `0x4192d0` | `ev_c62cd865007311cb6be966d83acfecb68fffdeae7322d1177e6cd1450244ec75` | `Particle::Update` (`pos += vel`, `vel = drag*vel + gravity`) |
+| `procedure_pseudo_code` `0x4194d0` | `ev_7e6692f9a484611e1b37e17aa569a3a9cf162ead6e6519be6d36652e655624a7` | `Emitter::Draw` (preset 0: additive 15-frame `explosion.png`, `14 - ftol(ratio*14)`) |
 
 ## Conclusions
 

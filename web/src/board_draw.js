@@ -205,7 +205,8 @@
     },
 
     drawTile(ctx, assets, t, c, r) {
-      const x = C.GRID.x + c * this.tile + (this.danger && this.grid[0][c] ? (Math.floor(Math.random() * 3) - 1) : 0);
+      const jitter = (this.danger && this.grid[0][c]) || (this.clearShake || 0) > 0;
+      const x = C.GRID.x + c * this.tile + (jitter ? (Math.floor(Math.random() * 3) - 1) : 0);
       let y = C.GRID.y + r * this.tile;
       if (t.fallOffset > 0) y -= t.fallOffset;
 
