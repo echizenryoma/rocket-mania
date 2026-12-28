@@ -46,14 +46,19 @@
     const dragonFrames = [1, 2, 3, 4, 5, 6].map(i => app.assets.get("outofhole0" + i));
     log("dragon frames loaded", dragonFrames.every(img => img && img.complete && img.naturalWidth === 104),
       dragonFrames.map(img => img && img.naturalWidth).join(","));
-    const df = app.ui.sidebarDragonFrame.bind(app.ui);
-    log("dragon emerge/hold/retract loop",
-      df(0.5) === 0 && df(1.1) === 3 && df(3) === 5 && df(5.0) === 3 && df(5.8) === 0 && df(6.5) === 0,
-      [0.5, 1.1, 3, 5.0, 5.8, 6.5].map(t => t + ":" + df(t)).join(" "));
-    const dOut = app.ui.sidebarDragonOut.bind(app.ui);
-    log("dragon fully out of hole",
-      dOut(0.5) === 0 && dOut(2.5) === 1 && dOut(5.8) === 0 && dOut(0.95) > 0.4 && dOut(0.95) < 0.8,
-      [0.5, 0.95, 2.5, 5.8].map(t => t + ":" + dOut(t).toFixed(2)).join(" "));
+    // Inspect actual draw calls without changing the live canvas or clock.
+    const dragonCtx = document.createElement("canvas").getContext("2d");
+    const drawImage = dragonCtx.drawImage.bind(dragonCtx);
+    const plates = [], heads = [];
+    dragonCtx.drawImage = (image, ...args) => {
+      if (dragonFrames.includes(image)) plates.push(dragonFrames.indexOf(image));
+      if (image === app.assets.get("talkinghead")) heads.push(dragonCtx.getTransform().e);
+      drawImage(image, ...args);
+    };
+    const times = [0.5, 1.1, 3, 5, 5.8, 6.5];
+    for (const time of times) app.ui.drawSidebarDragon.call({ app: { time } }, dragonCtx, app.assets);
+    log("dragon stays emerged", plates.length === times.length && plates.every(i => i === 5), plates.join(","));
+    log("dragon head sways", heads.length === times.length && new Set(heads).size > 1);
     const chestPlates = [0, 1, 2, 3, 4].map(i => app.assets.get("chest" + i));
     log("coin chest plates loaded", chestPlates.every(img => img && img.complete && img.naturalWidth === 57),
       chestPlates.map(img => img && img.naturalWidth).join(","));
@@ -98,6 +103,8 @@
     RM.I18N.setLang("en");
 
     // Classic game.
+    const previousHints = RM.Storage.getSettings().hints;
+    RM.Storage.saveSettings({ hints: true });
     app.startGame("classic", "easy");
     await sleep(120);
     const b = app.game.board;
@@ -112,11 +119,20 @@
       RM.CONFIG.DIFFICULTY.medium.timer === 100 &&
       RM.CONFIG.DIFFICULTY.hard.timer === 80);
     log("exact burn grace 0.66s", Math.abs(RM.CONFIG.BURN_GRACE - 0.66) < 0.001, RM.CONFIG.BURN_GRACE);
-    let genOk = true;
+    let genOk = true, openingOk = true;
     for (let i = 0; i < 12; i++) {
       b.resetBoard();
       if (b.ready) { genOk = false; break; }
+      const hint = b.openingHint;
+      if (!hint || hint.c !== 2 || hint.r !== 5 ||
+          !b.rotate(hint.c, hint.r, -1) || !b.ready) openingOk = false;
     }
+    RM.Storage.saveSettings({ hints: false });
+    b.resetBoard();
+    log("Classic without hints starts unlit and unscripted", !b.openingHint && !b.ready);
+    RM.Storage.saveSettings({ hints: previousHints });
+    b.resetBoard();
+    log("Classic opening connects with one counterclockwise turn at row 6, column 3", openingOk);
     log("12 generated boards start unlit", genOk);
     const sampleDrop = (lvl) => {
       const old = app.game.level;
@@ -183,7 +199,7 @@
     app.game.sfx = (id, opts) => { sfxLog.push(id); return origSfx(id, opts); };
     b.launch();
     log("launch starts burn", b.phase === "burning", b.phase);
-    log("burned coins banked immediately", app.game.coinBox > coinsBefore,
+    log("launch leaves coins unbanked", app.game.coinBox === coinsBefore,
       coinsBefore + " -> " + app.game.coinBox);
     const keepers = new Map();
     if (b.burn) {
@@ -207,7 +223,14 @@
     } else {
       log("burn wave left-to-right", false, "no burn state");
     }
-    await sleep(1900);
+    let sawFlight = false;
+    for (let tick = 0; tick < 300; tick++) {
+      b.update(0.01);
+      if (b.coinFlights.length && app.game.coinBox === coinsBefore) sawFlight = true;
+      if (b.phase !== "burning" && !b.coinFlights.length) break;
+    }
+    log("demo coins arrive after flight", sawFlight && !b.coinFlights.length &&
+      app.game.coinBox === coinsBefore + 15, app.game.coinBox - coinsBefore);
     app.game.sfx = origSfx;
     let rotKept = 0, rotChanged = 0;
     for (const [tt, sig] of keepers) {
@@ -216,17 +239,20 @@
     }
     log("gravity keeps tile rotations", keepers.size > 0 && rotChanged === 0,
       rotKept + " kept / " + rotChanged + " changed");
-    log("coin contact sound", sfxLog.some((id) => id.startsWith("coin")),
-      sfxLog.filter((id) => id.startsWith("coin")).join(","));
+    log("coin contact and arrival sounds", sfxLog.indexOf("ting2") >= 0 &&
+      sfxLog.indexOf("ting4") > sfxLog.indexOf("ting2") &&
+      sfxLog.indexOf("coin5") > sfxLog.indexOf("ting4") && sfxLog.includes("coin2"), sfxLog.join(","));
     log("launch scores", app.game.score > scoreBefore, app.game.score - scoreBefore);
     log("rocket progress", app.game.launchedThisLevel > 0, app.game.launchedThisLevel);
     const autoCoins = app.game.coinBox;
     const autoScore = app.game.score;
+    const existingItems = new Set(b.grid.flat().map(t => t?.item));
     b.awardBonusCoins(3);
-    log("bonus coins auto-settle",
-      app.game.coinBox > autoCoins && app.game.score > autoScore &&
-      b.coinPops.length > 0 && b.crowdCoins === undefined,
-      autoCoins + " -> " + app.game.coinBox + ", pops " + b.coinPops.length);
+    const drops = b.grid.flat().map(t => t?.item).filter(item => item && !existingItems.has(item));
+    const kinds = drops.map(item => item.kind).sort().join(",");
+    log("three rockets drop six coins on the board", kinds === "coin1,coin5" &&
+      drops.reduce((sum, item) => sum + item.value, 0) === 6 &&
+      app.game.coinBox === autoCoins && app.game.score === autoScore, kinds);
 
     // Full level progression using deterministic demo routes.
     app.startGame("classic", "easy");
@@ -250,15 +276,12 @@
     }
     log("progression launches", progLaunches > 0, progLaunches);
     log("progression cinematic", app.state === "levelclear" || app.state === "levelup", app.state);
-    if (app.state === "levelclear") {
-      for (let k = 0; k < 30; k++) app.updateCinematic(0.1);
+    let clearedDuringCinematic = false;
+    for (let tick = 0; tick < 500 && app.state === "levelclear"; tick++) {
+      app.updateCinematic(0.01);
+      if (app.state === "levelclear" && pg.board.countTiles() === 0) clearedDuringCinematic = true;
     }
-    log("cinematic clears before stats",
-      app.state === "levelclear" && pg.board.countTiles() === 0,
-      app.state + " tiles=" + pg.board.countTiles());
-    if (app.state === "levelclear") {
-      for (let k = 0; k < 20; k++) app.updateCinematic(0.1);
-    }
+    log("cinematic clears before stats", clearedDuringCinematic, app.state + " tiles=" + pg.board.countTiles());
     log("cinematic clears all pipes", pg.board.countTiles() === 0, pg.board.countTiles());
     log("progression levelup", app.state === "levelup", app.state + " score=" + pg.score);
     log("progression target", pg.launchedThisLevel >= pg.target, pg.launchedThisLevel + "/" + pg.target);
@@ -266,6 +289,7 @@
     await sleep(120);
     log("next level advances", app.state === "playing" && app.game.level === 2, app.game.level);
     log("level 2 fresh grid", app.game.board.countTiles() === 54);
+    log("level 2 has no scripted opener", !app.game.board.openingHint);
 
     // Game over + high score prompt path.
     app.game.score = 12345;
@@ -313,21 +337,12 @@
     sb.launch = () => { launchCalls++; return origLaunch(); };
     const origFizzle = sb.fizzleMatches.bind(sb);
     sb.fizzleMatches = () => { fizzlePasses++; origFizzle(); };
-    const dropsBefore = [];
-    for (let rr = 0; rr < sb.rows; rr++) {
-      for (let cc = 0; cc < sb.cols; cc++) {
-        const tt = sb.grid[rr][cc];
-        if (tt && tt.item && tt.item.bonus) dropsBefore.push(tt.item);
-      }
-    }
+    const matchesOnBoard = () => sb.grid.flat().map(t => t?.item).filter(item => item?.kind === "match");
+    const dropsBefore = new Set(matchesOnBoard());
     sb.launch();
-    let freshFizzle = null;
-    for (let rr = 0; rr < sb.rows; rr++) {
-      for (let cc = 0; cc < sb.cols; cc++) {
-        const tt = sb.grid[rr][cc];
-        if (tt && tt.item && tt.item.bonus && !dropsBefore.includes(tt.item)) freshFizzle = tt.item.fizzle;
-      }
-    }
+    const expectedGifts = app.game.launchedThisLevel - 2;
+    const newGifts = () => matchesOnBoard().filter(item => !dropsBefore.has(item));
+    log("no new match before burn finishes", expectedGifts > 0 && newGifts().length === 0);
     sb.launch = origLaunch;
     sb.fizzleMatches = origFizzle;
     log("strategy consumes match", app.game.matchCount === 7, app.game.matchCount);
@@ -335,11 +350,12 @@
     log("gift ages one step per launch",
       giftTile.item && giftTile.item.fizzle === 2 && launchCalls === 1 && fizzlePasses === 1,
       "fizzle=" + (giftTile.item && giftTile.item.fizzle) + " launches=" + launchCalls + " passes=" + fizzlePasses);
-    log("fresh gift starts with three uses", freshFizzle === 3, String(freshFizzle));
     for (let k = 0; k < 900 && (sb.phase === "burning" || sb.phase === "settling"); k++) {
       sb.update(1 / 60);
     }
-    await sleep(120);
+    const gifts = newGifts();
+    log("fresh gifts start with three uses after gravity", gifts.length === expectedGifts &&
+      gifts.every(item => item.fizzle === 3), gifts.map(item => item.fizzle).join(","));
     const torchImg = app.assets.get("torch");
     log("torch sprite loaded", torchImg && torchImg.complete && torchImg.naturalWidth === 126,
       torchImg && torchImg.naturalWidth);
@@ -376,41 +392,26 @@
     const c1 = app.game.board.countTiles();
     log("arcade tiles fall", c1 > c0, c1);
     const ab = app.game.board;
-    let dragOk = false;
-    let destC = -1;
-    let srcC = 0;
-    for (let c = 1; c < 6; c++) if (ab.columnHeight(c) > ab.columnHeight(srcC)) srcC = c;
-    for (let c = 0; c < 6; c++) {
-      if (c !== srcC && ab.columnHeight(c) <= ab.columnHeight(srcC)) { destC = c; break; }
+    // Build adjacent stacks with landing row 5 in the second column.
+    for (let r = 0; r < ab.rows; r++) {
+      ab.grid[r][0] = r >= 4 ? ab.makeTile(0, r) : null;
+      ab.grid[r][1] = r >= 6 ? ab.makeTile(1, r) : null;
     }
-    if (destC >= 0) {
+    function checkDrag(srcRow, destRow, allowed, label) {
+      const tile = ab.grid[srcRow][0];
       const before = ab.countTiles();
-      const srcR = 8;
-      ab.beginDrag(srcC, srcR, 0, 0);
-      if (ab.drag) {
-        ab.drag.to = { c: destC, r: 5 };
-        ab.drag.moved = true;
-      }
-      dragOk = ab.endDrag() && ab.countTiles() === before;
-      log("arcade column drag", dragOk, "src=" + srcC + " dest=" + destC + " count=" + ab.countTiles());
-    } else {
-      log("arcade column drag", false, "no valid target");
+      const started = ab.beginDrag(0, srcRow, 0, 0);
+      ab.updateDrag(RM.CONFIG.GRID.x + ab.tile + 21, RM.CONFIG.GRID.y + 21);
+      const moved = ab.endDrag();
+      const stayed = ab.grid[srcRow][0] === tile && !ab.grid[destRow][1];
+      log(label, started && moved === allowed && ab.countTiles() === before &&
+        (allowed ? ab.grid[destRow][1] === tile : stayed), "moved=" + moved);
     }
-    // Original RWG 0x4281a0: a short column CANNOT be dragged onto a taller stack (srcRow <= destRow).
-    for (let r = 0; r < ab.rows; r++) { ab.grid[r][0] = null; ab.grid[r][1] = null; }
-    const upTile = ab.makeTile(0, 8);
-    ab.grid[8][0] = upTile;
-    for (let i = 0; i < 4; i++) ab.grid[8 - i][1] = ab.makeTile(1, 8 - i);
-    const beforeUp = ab.countTiles();
-    ab.beginDrag(0, 8, 0, 0);
-    if (ab.drag) {
-      ab.drag.to = { c: 1, r: 3 };
-      ab.drag.moved = true;
-    }
-    const movedUp = ab.endDrag();
-    log("arcade drag blocks upward move",
-      !movedUp && ab.grid[8][0] === upTile && ab.countTiles() === beforeUp,
-      "moved=" + movedUp);
+    checkDrag(8, 5, false, "arcade drag blocks upward move");
+    checkDrag(5, 5, true, "arcade drag allows same-row landing");
+    // Shorten the destination stack so its next landing is below the source.
+    for (let r = 0; r < 8; r++) ab.grid[r][1] = null;
+    checkDrag(5, 7, true, "arcade drag allows downward landing");
 
     // Modal + language DOM surfaces.
     app.openSettings();

@@ -1,6 +1,6 @@
 # Arcade drag may move a tile up or down any column
 
-Status: Accepted. Supersedes the same-or-lower restriction in ADR-0003.
+Status: Superseded by [ADR-0005](0005-arcade-landing-row.md).
 
 The maintainer reported that Arcade drag worked horizontally but only downward: a tile could be
 dropped onto a shorter stack, never onto a taller one. A dragged tile now lands on top of any column

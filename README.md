@@ -36,17 +36,17 @@ A native HTML5 Canvas reimplementation of **Rocket Mania! Deluxe** (Nuclide Game
 
 - **运行方式**: 纯原生 HTML5 Canvas（640 × 480 逻辑分辨率，2× backing store，60 FPS），**零外部第三方 JS 库依赖**；经典 `<script>` 加载以兼容 `file://`。
 - **渲染分层**: 夜空 → 城市/地面 → 木框 → 42 px 棋盘 → 引线/道具 → 火箭 → 粒子/烟花 → HUD → 覆盖层；所有 `drawImage` 均经 `isImgValid` 守卫并带矢量降级。
-- **侧边栏龙动画**: 使用原版 `outofhole01..06` 六帧（104×102，位于侧栏 13,329）做“出洞 → 停留 → 缩回”循环，并在完全出洞时叠加放大的 `talkinghead` 头像与 5 帧嘴部动画，让龙明显探出洞外；每 6 秒一轮。
+- **侧边栏龙动画**：游戏中保持出洞状态（`outofhole06`），龙头轻微摆动，语音播放时嘴部跟随动画。
 - **引线系统**: 4-bit 连接掩码 + 8 方向 BFS；黄色（火柴侧）/红色（火箭侧）/白色（未接通）；完整通路按两侧波前相遇点分成左黄右红，燃烧时为橙色；电路**刚接通时立即播放 `tube_glow` 音效**（由重力/新块形成的连锁通路同理），0.45 s 点火宽限窗口允许即时修改。
 - **火柴火柱**: 左侧 9 行各有一簇 10 帧 `matchflame` 动画火焰（`MATCH_X = 204`），配暖色辉光与金属托架，替代此前的灯笼贴图。
 - **金币箱**: 侧栏左下的黄金宝箱按 `coinBox` 显示 `chest0..4` 五档堆满程度（0 / 1–5 / 6–10 / 11–15 / 16+），箱面显示数量、下方显示本地化标签。
-- **燃烧动画**: 火焰按“火柴源 → 左到右”的 BFS 距离逐格点燃，形成从左侧推进的燃烧波；金币/宝石在火焰接触的瞬间直接结算（音效 + 浮动分数 + 计入金币箱），不需要落地或手动点击。多火箭发射的奖励金币同样立即入账，只播放向上淡出的视觉金币。
+- **燃烧动画**：火焰从左侧火柴沿引线传播。接触金币时播放提示音，金币飞入收集箱后才入账。多枚火箭同时发射产生的奖励金币在棋盘补位后掉落，需再次接通引线收集。
 - **重力与旋转**: 消格后上方引线原样下落，`type`/`rot` 不会被重置；只有当整盘被清空、全部补入新块时才重新雕刻可解路线。
 - **通关动画**: 达到火箭目标后，龙从侧边栏洞口跳出，转为侧脸并喷洒覆盖全屏的火焰，火焰会从上到下逐行烧毁棋盘上的所有管道，棋盘清空后再进入结算面板。
 - **物理/棋盘**: 燃烧分支清除、逐列重力（下落的引线保持原有形状与旋转）、顶部补块、连锁自动点火；每关开局生成保证可解，整盘补块时重新保证可解，且不会开局自动点火。
 - **三种模式**:
-  - **Classic** — 9 盏灯笼计时，130/112/95 s（简单/普通/困难），发射目标随关卡增长。
-  - **Arcade** — 空白棋盘逐块下落；拖拽到任意未满的列（可向下也可向上）；顶满触发 5.5 s 危险宽限。
+  - **Classic** — 9 盏灯笼计时，130/100/80 s（简单/普通/困难），发射目标随关卡增长。 开启提示时，第 1 关从上往下第 6 行、从左往右第 3 列逆时针旋转一次即可接通。
+  - **Arcade** — 开局底部三行有引线块，之后逐块下落。拖动时，目标列顶部的空位必须与原格同高或更低。
   - **Strategy** — 10 根火柴起步，每次发射消耗 1 根；3 发以上掉落奖励火柴，需在 3 次发射内拾取。奖励火柴使用原版 42×42 火炬精灵，随剩余次数变色：黄（3）→ 橙（2）→ 蓝（1，带脉冲蓝光），火把下方 3 个圆点同步显示剩余次数，发射时立即更新并飘出 **-1**，烧完即消失。每次发射，棋盘上所有火柴都只 **-1**（与接通几枚火箭无关），新掉的从 3 次开始。
 - **奖励密度随进度**: 引线格上的道具掉落概率按关卡递增——第 1 关约 8%，之后每关 +2.8%，上限 32%（`config.ITEM_DROP`）；前期更克制，后期金币/宝石更密集。策略模式的火柴掉率独立计算。
 - **计分**: 引线 5 / 火箭 100×等级 / 宝石 500–1000 / 金币满级 500 / 多余火柴 300 / 连锁 2000 / 5×–9× 发射 1000–100000；难度 ×1 / ×1.5 / ×2。
@@ -84,10 +84,10 @@ python "<skills>/atb-game-porting/scripts/verify-headless.py" \
   --chrome-bin "C:/Program Files/Google/Chrome/Application/chrome.exe"
 ```
 
-Optional self-test (assets, i18n, scoring, progression, save round-trip, mobile layout):
+Run the self-test in a fresh private browser window. It resets and imports saved data for this origin. Wait for `SELFTEST PASS` in the tab title. On failure, search the page for `FAIL`.
 
 ```bash
-python -m http.server 8765   # from target/rocket-mania
+python -m http.server 8765 --bind 127.0.0.1   # from target/rocket-mania
 # open http://127.0.0.1:8765/web/selftest.html
 ```
 
@@ -105,7 +105,7 @@ python target/rocket-mania/analysis/check_pipe_alignment.py --frame-col 0,3,2,1
 |---|---|---|
 | Rotate counter-clockwise | Left click / `↺` dock | Tap tile after selecting `↺` |
 | Rotate clockwise | Right click / `↻` dock | Tap tile after selecting `↻` |
-| Move tile (Arcade) | Drag to any non-full column (up or down); the tile lands on top of the target stack | Drag |
+| Move tile (Arcade) | Drag to another column with a free landing at or below the source tile | Drag |
 | Pause | `Space` / sidebar Pause | Dock pause |
 | Drop more tiles (Arcade) | Click above the board | Tap above the board |
 | Mute / Fullscreen | `M` / `F` | Toolbar |
@@ -117,7 +117,7 @@ python target/rocket-mania/analysis/check_pipe_alignment.py --frame-col 0,3,2,1
 
 | Mode | Goal | Timer | Special |
 |---|---|---|---|
-| Classic | Launch the target number of rockets | 9 lanterns, 130/112/95 s | Coins upgrade rockets between levels; clocks freeze time |
+| Classic | Launch the target number of rockets | 9 lanterns, 130/100/80 s | Coins upgrade rockets between levels; clocks freeze time |
 | Arcade | Fill the rocket quota before a column reaches the top | None | Tiles fall; drag between columns; click the drop zone to speed up |
 | Strategy | Score as much as possible before matches run out | None | 10 matches; each launch uses 1; bonus matches from 3+ launches |
 
@@ -155,7 +155,14 @@ Ranks: Novice → Junior Apprentice → Apprentice → Assistant to the Master �
 | `screen_gameplay.png` (Classic demo board) | **98.7–99.8%** | 0 errors |
 | `screen_stage2.png` (Level Up / rank screen) | **≈95.3%** | 0 errors |
 
-`web/selftest.html` additionally verifies: 86/86 images loaded, 6 complete dictionaries, pointer menu click, pointer tile rotation, carved-solution validity across 12 generated boards, a full 12-rocket Classic level-up, next-level reset, game-over high score, export/reset/import round-trip, Strategy match consumption, Arcade falling and column drag, the six-frame sidebar dragon loop, settings modal, mobile 390 × 844 layout, and the portal badge. Audio probes confirm 46/46 sound IDs and 4/4 music tracks resolve, with zero audio 404s in the HTTP server log; static checks also cover 86/86 runtime images, all six dictionaries, and every fuse-sprite frame against its rotated connection mask (`check_pipe_alignment.py`).
+`web/selftest.html` checks asset loading, language switching, pointer input, save round-trips, settings and the 390 × 844 mobile layout. Gameplay checks include the following.
+
+- Classic starts unlit across 12 boards. With hints enabled, one counterclockwise turn at row 6, column 3 connects the opening. The next level has no preset.
+- The sidebar dragon stays out while its head moves. The level-clear animation empties the board before the statistics screen.
+- Coin contact and arrival have separate sounds. Bonus coins appear on tiles. New Strategy matches have three uses after gravity.
+- Arcade tiles fall, and drag tests cover same-row, downward and rejected upward landings.
+
+Audio probes confirm 46/46 sound IDs and 4/4 music tracks resolve, with zero audio 404s in the HTTP server log; static checks also cover 86/86 runtime images, all six dictionaries, and every fuse-sprite frame against its rotated connection mask (`check_pipe_alignment.py`).
 
 通关龙喷火逐行清场定格预览：
 

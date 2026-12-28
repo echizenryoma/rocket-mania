@@ -8,6 +8,12 @@
   const FRAME_COL = [0, 1, 2, 3];
   const TYPE_ROW = { straight: 0, corner: 1, tee: 2, cross: 3, stub: 4 };
   const DIRS = [1, 2, 4, 8];
+  // RWG 0x428780, board + 0x174. Each pair is [pipe type, clockwise turns].
+  const CLASSIC_OPENING = [
+    [["corner", 3], ["corner", 0], ["corner", 3], ["tee", 0], ["straight", 2], ["corner", 1]],
+    [["straight", 1], ["straight", 1], ["corner", 3], ["corner", 0], ["corner", 2], ["cross", 2]],
+    [["corner", 1], ["corner", 2], ["tee", 2], ["straight", 1], ["straight", 1], ["tee", 2]],
+  ];
   const ITEM_SPRITES = {
     coin1: "coinbronze", coin2: "coinsilver", coin5: "coingold", coin10: "coinplatinum",
     gem1: "gem01", gem2: "gem02", gem3: "gem03", gem4: "gem04", gem5: "gem05",
@@ -129,7 +135,9 @@
       this.dangerTime = 0;
       this.danger = false;
       this.levelStats = { fuse: 0, launched: 0, coins: 0, gems: 0, matches: 0, longest: 0, score: 0 };
-      this.fillRandomNoStartConnection(startRows);
+      const opening = mode === "classic" && this.game.level === 1 && RM.Storage.getSettings().hints;
+      this.openingHint = opening ? { c: 2, r: 5 } : null;
+      this.fillRandomNoStartConnection(startRows, opening);
       this.computeFlow();
     }
 
@@ -144,7 +152,7 @@
       return base;
     }
 
-    fillRandomNoStartConnection(startRows) {
+    fillRandomNoStartConnection(startRows, opening = false) {
       // Matches RocketMania.RWG 0x428780 (FillBoard): fill randomly and loop while
       // any path already connects (0x428ae0).
       const firstRow = this.rows - (startRows || this.rows);
@@ -154,7 +162,23 @@
             this.grid[r][c] = this.makeTile(c, r);
           }
         }
+        // Reapply before every connectivity check, including random rerolls.
+        if (opening) {
+          CLASSIC_OPENING.forEach((row, y) => row.forEach(([type, rot], c) => {
+            Object.assign(this.grid[y + 4][c], { type, rot });
+          }));
+        }
         if (!this.computeFlow()) return;
+      }
+      if (opening) {
+        // Keep the preset intact even if every random draw connected.
+        for (let r = 0; r < this.rows; r++) {
+          if (r < 4 || r >= 4 + CLASSIC_OPENING.length) {
+            for (const tile of this.grid[r]) Object.assign(tile, { type: "straight", rot: 0 });
+          }
+        }
+        this.computeFlow();
+        return;
       }
       this.ensureNoStartConnection();
     }

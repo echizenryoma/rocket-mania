@@ -181,13 +181,7 @@
             } else if (uiProbe === "hint") {
               this.startGame("classic", "easy", false, { noIntro: true });
               const bd = this.game.board;
-              if (bd) {
-                bd.demoLevel();
-                const mid = bd.grid[4] && bd.grid[4][3];
-                if (mid) mid.rot = (mid.rot + 1) % 4;
-                bd.computeFlow();
-                this.hintBubble = { c: 3, r: 4, t: 1.0 };
-              }
+              if (bd.openingHint) this.hintBubble = { ...bd.openingHint, t: 1.0 };
             } else if (uiProbe === "name") {
               RM.Shell.promptName({ score: 186420, rankKey: "rankPerformer" }, () => {});
             }
@@ -281,9 +275,8 @@
       if (this.firstHintDone[mode] || !RM.Storage.getSettings().hints) return false;
       const b = this.game && this.game.board;
       if (!b || !b.grid) return false;
-      let found = this.findOneClickHint();
-      if (!found && mode !== "arcade") {
-        // Original RocketMania.RWG guarantees a 1-click starter fuse on the first game (t16_03.png)
+      let found = b.openingHint ? { ...b.openingHint, t: 0 } : this.findOneClickHint();
+      if (!found && mode === "strategy") {
         const r = 4;
         if (b.grid[r] && b.grid[r].every((t) => !!t)) {
           for (let c = 0; c < b.cols; c++) {

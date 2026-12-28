@@ -1,7 +1,6 @@
 # Arcade drag uses column height, not pointer row
 
-Status: The same-or-lower restriction here is superseded by ADR-0004; the column-height comparison
-still applies.
+Status: Superseded by [ADR-0005](0005-arcade-landing-row.md).
 
 In Arcade mode a dragged tile may only move onto a column whose stack is the same height or lower,
 and it lands on top of that stack; we compare column heights rather than the pointer's row. The
