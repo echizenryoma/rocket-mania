@@ -318,19 +318,9 @@
 
     /* ---------- level progression ---------- */
 
-    levelClear() {
-      if (this.state !== "playing" || !this.levelComplete) return;
-      this.state = "levelclear";
-      this.levelComplete = true;
-      const stats = Object.assign({}, this.levelStats || {});
-      let timeBonus = 0;
-      if (this.modeCfg.timer) {
-        timeBonus = Math.round(this.timeLeft * 10 * this.diff.mult);
-        this.addScore(timeBonus);
-      }
-      // Spend coins on rocket upgrades using exact center-outward priority & balance rule
-      // from RocketMania.RWG 0x42ae10, 0x42ada0, 0x4e6990.
-      let upgrades = 0;
+    planRocketUpgrades() {
+      // Pure upgrade planner matching RocketMania.RWG 0x42ae10, 0x42ada0 & 0x4e6990:
+      // 5 coins per +1 tier, center-outward [4,5,3,6,2,7,1,8,0], balanced cap (>=3 rockets at tier).
       const order = C.UPGRADE_ORDER || [4, 5, 3, 6, 2, 7, 1, 8, 0];
       const maxBalancedTier = () => {
         for (let tier = 10; tier >= 1; tier--) {
@@ -343,22 +333,51 @@
         return 10;
       };
       const capTier = maxBalancedTier();
+      let rem = this.coinBox || 0;
+      const rocketRows = [];
       for (const idx of order) {
-        if (this.coinBox < 5) break;
+        if (rem < 5) break;
         if (this.rocketLevels[idx] < 10 && this.rocketLevels[idx] <= capTier) {
-          this.rocketLevels[idx]++;
-          this.coinBox -= 5;
-          upgrades++;
-          this.sfx("upgrade", { volume: 0.5, rate: 0.95 + upgrades * 0.02 });
+          rem -= 5;
+          rocketRows.push(idx);
         }
       }
-      let coinBonus = 0;
-      if (this.coinBox > 0 && this.rocketLevels.every((l) => l >= 10)) {
-        coinBonus = Math.round(this.coinBox * 500 * this.diff.mult);
-        this.addScore(coinBonus);
-        this.coinBox = 0;
+      const allMax = this.rocketLevels.every((l) => l >= 10);
+      const bonusCoins = allMax ? (this.coinBox || 0) : 0;
+      const bonusScore = bonusCoins > 0 ? Math.round(bonusCoins * 500 * this.diff.mult) : 0;
+      return { rocketRows, bonusCoins, bonusScore, allMax };
+    }
+
+    levelClear() {
+      if (this.state !== "playing" || !this.levelComplete) return;
+      this.state = "levelclear";
+      this.levelComplete = true;
+      const stats = Object.assign({}, this.levelStats || {});
+      let timeBonus = 0;
+      if (this.modeCfg.timer) {
+        timeBonus = Math.round(this.timeLeft * 10 * this.diff.mult);
+        this.addScore(timeBonus);
       }
-      if (this.board) this.board.setRocketLevels(this.rocketLevels);
+      const plan = this.planRocketUpgrades();
+      const upgrades = plan.rocketRows.length;
+      const coinBonus = plan.bonusScore;
+      // In browser app with BuyRocketsWidget animation, defer actual coin deduction & rocket
+      // tier bumps until after LevelUpDialog so the player watches coins fly onto each rocket!
+      if (this.app && typeof this.app.startUpgradeSequence === "function" && this.modeCfg.coins) {
+        this.pendingUpgradePlan = plan;
+      } else {
+        for (const idx of plan.rocketRows) {
+          if (this.coinBox < 5) break;
+          this.rocketLevels[idx] = Math.min(10, this.rocketLevels[idx] + 1);
+          this.coinBox -= 5;
+        }
+        if (coinBonus > 0) {
+          this.addScore(coinBonus);
+          this.coinBox = 0;
+        }
+        this.pendingUpgradePlan = null;
+        if (this.board) this.board.setRocketLevels(this.rocketLevels);
+      }
       RM.Storage.saveProgress(this.mode, this.level, this.score);
       RM.Storage.addStats({ levelsCleared: 1 });
 

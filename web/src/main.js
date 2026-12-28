@@ -129,6 +129,11 @@
               this.game.launchedThisLevel = 7;
               this.namePrompted = true;
               this.game.gameOver("outOfTime");
+            } else if (uiProbe === "upgrade") {
+              this.startGame("classic", "easy", false, { noIntro: true });
+              this.game.coinBox = 12;
+              const plan = this.game.planRocketUpgrades();
+              this.startUpgradeSequence(plan, () => this.triggerGetReady());
             } else if (uiProbe === "coinhint") {
               this.startGame("classic", "easy", false, { noIntro: true });
               this.game.level = 2;
@@ -297,6 +302,113 @@
         return true;
       }
       return false;
+    }
+
+    startUpgradeSequence(plan, onDone) {
+      // Exact Sexy::BuyRocketsWidget (0x00401010 & 0x00402070):
+      // 5 coins per rocket upgrade staggered -0.50 s (-0x32 ticks), start (140, 397),
+      // flight 0.55 s (0x37 ticks), glow flash 0.30 s (0x37..0x55 = 0.85 s).
+      const g = this.game;
+      const coins = [];
+      const isBonus = plan.rocketRows.length === 0 && plan.bonusCoins > 0;
+      if (!isBonus) {
+        for (const r of plan.rocketRows) {
+          const tx = C.ROCKET_X + 10;
+          const ty = C.GRID.y + r * C.TILE - 10;
+          for (let i = 0; i < 5; i++) {
+            coins.push({
+              t: -i * 0.50,
+              sx: 140, sy: 397, tx, ty,
+              arc: (i + 1) * 18,
+              launched: false, hit: false,
+              rocketRow: r,
+              upgradeRow: i === 4 ? r : null,
+              bonusScore: 0,
+            });
+          }
+        }
+      } else {
+        const count = Math.min(15, plan.bonusCoins);
+        for (let i = 0; i < count; i++) {
+          coins.push({
+            t: -i * 0.14,
+            sx: 140, sy: 397, tx: 60, ty: 45,
+            arc: 22,
+            launched: false, hit: false,
+            rocketRow: null, upgradeRow: null,
+            bonusScore: i === 0 ? plan.bonusScore : 0,
+          });
+        }
+      }
+      this.upgradeAnim = { coins, isBonus, onDone };
+      this.state = "upgrading";
+      g.paused = false;
+    }
+
+    finishUpgradeSequence(skipAll) {
+      const anim = this.upgradeAnim;
+      if (!anim) return;
+      if (skipAll) {
+        const g = this.game;
+        for (const c of anim.coins) {
+          if (!c.launched) {
+            c.launched = true;
+            if (!anim.isBonus && g.coinBox > 0) g.coinBox -= 1;
+            else if (anim.isBonus) g.coinBox = 0;
+          }
+          if (!c.hit) {
+            c.hit = true;
+            if (c.upgradeRow != null && g.rocketLevels[c.upgradeRow] < 10) {
+              g.rocketLevels[c.upgradeRow]++;
+            }
+            if (c.bonusScore > 0) g.addScore(c.bonusScore);
+          }
+        }
+        if (g.board) g.board.setRocketLevels(g.rocketLevels);
+      }
+      const done = anim.onDone;
+      this.upgradeAnim = null;
+      this.state = "playing";
+      if (done) done();
+    }
+
+    updateUpgradeAnim(dt) {
+      const anim = this.upgradeAnim;
+      if (!anim) { this.state = "playing"; return; }
+      const g = this.game;
+      let active = 0;
+      for (const c of anim.coins) {
+        if (c.t >= 0.85) continue;
+        active++;
+        const prevT = c.t;
+        c.t += dt;
+        // tick 0: deduct 1 coin & play coin_leaving_treasure_chest_05 (0x11)
+        if (!c.launched && c.t >= 0) {
+          c.launched = true;
+          if (!anim.isBonus && g.coinBox > 0) g.coinBox -= 1;
+          else if (anim.isBonus) g.coinBox = 0;
+          RM.Audio.play("coin10", { volume: 0.65 });
+        }
+        // tick 0x37 (0.55 s): hit rocket, play rocket_being_bought_02 (0x1a);
+        // 5th coin upgrades rocket level & plays magic_rocket_upgraded_03 (0x26)!
+        if (!c.hit && c.t >= 0.55) {
+          c.hit = true;
+          RM.Audio.play("rocketBuy", { volume: 0.62 });
+          this.fx.spark(c.tx, c.ty, "#ffe27a", 6, 80, { gravity: 50 });
+          if (c.upgradeRow != null && g.rocketLevels[c.upgradeRow] < 10) {
+            g.rocketLevels[c.upgradeRow]++;
+            if (g.board) g.board.setRocketLevels(g.rocketLevels);
+            RM.Audio.play("upgrade2", { volume: 0.8 });
+            this.fx.spark(c.tx, c.ty, "#7effa8", 12, 110, { gravity: 35 });
+          }
+          if (c.bonusScore > 0) {
+            g.addScore(c.bonusScore);
+            this.fx.floating(64, 96, "+" + U.formatScore(c.bonusScore), "#ffe27a", 16, 0.05);
+          }
+        }
+      }
+      this.fx.update(dt);
+      if (active === 0) this.finishUpgradeSequence(false);
     }
 
     triggerGetReady() {
@@ -903,18 +1015,28 @@
         case "dismissIntro": this.dismissModeIntro(); break;
         case "toggleIntroSkip": if (this.modeIntro) this.modeIntro.dontShow = !this.modeIntro.dontShow; break;
         case "vaseClick": this.vaseSlideOffset = (this.vaseSlideOffset || 0) + 1; break;
+        case "skipUpgrade": this.finishUpgradeSequence(true); break;
         case "nextLevel": {
           if (g.state === "levelup") {
+            const plan = g.pendingUpgradePlan;
+            g.pendingUpgradePlan = null;
             g.nextLevel();
             this.state = "playing";
             this.levelResult = null;
             this.game.paused = false;
-            const skipCoin = (RM.Storage.getSettings().skipModeIntro || {}).coinUpgrade;
-            if (g.level === 2 && g.modeCfg && g.modeCfg.coins && !skipCoin && !this.isVerify && !this.isSelftest()) {
-              this.modeIntro = { mode: "coinUpgrade", t: 0, dontShow: false };
-              this.game.paused = true;
+            const afterUpgrade = () => {
+              const skipCoin = (RM.Storage.getSettings().skipModeIntro || {}).coinUpgrade;
+              if (g.level === 2 && g.modeCfg && g.modeCfg.coins && !skipCoin && !this.isVerify && !this.isSelftest()) {
+                this.modeIntro = { mode: "coinUpgrade", t: 0, dontShow: false };
+                this.game.paused = true;
+              } else {
+                this.triggerGetReady();
+              }
+            };
+            if (plan && (plan.rocketRows.length > 0 || plan.bonusCoins > 0) && !this.isVerify && !this.isSelftest()) {
+              this.startUpgradeSequence(plan, afterUpgrade);
             } else {
-              this.triggerGetReady();
+              afterUpgrade();
             }
           }
           break;
@@ -991,6 +1113,8 @@
           this.game.update(dt);
         } else if (this.state === "levelclear") {
           this.updateCinematic(dt);
+        } else if (this.state === "upgrading") {
+          this.updateUpgradeAnim(dt);
         } else {
           this.fx.update(dt);
           if (this.state === "menu" || this.state === "levelup" || this.state === "gameover" || this.state === "highscores") {

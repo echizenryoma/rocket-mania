@@ -60,6 +60,10 @@
       this.items = [];
       this.coinPops = [];
       this.coinFlights = [];
+      this.coinTouchCount = 0;
+      this.gemTouchCount = 0;
+      this.itemFlights = [];
+      this.bombFuses = [];
       this.fuseRow = -1;
       this.fuseCount = 0;
       this.fusePopups = [];
@@ -98,6 +102,10 @@
       }
       this.coinPops = [];
       this.coinFlights = [];
+      this.coinTouchCount = 0;
+      this.gemTouchCount = 0;
+      this.itemFlights = [];
+      this.bombFuses = [];
       this.fuseRow = -1;
       this.fuseCount = 0;
       this.fusePopups = [];
@@ -646,6 +654,8 @@
       this.updateFalls(dt);
       this.updateCoinPops(dt);
       this.updateCoinFlights(dt);
+      this.updateItemFlights(dt);
+      this.updateBombFuses(dt);
       this.updateFusePopups(dt);
       for (let r = 0; r < this.rockets.length; r++) {
         const rk = this.rockets[r];
@@ -755,6 +765,45 @@
           this.game.sfx("coin1", { volume: 0.65 });
         }
         this.game.addCoins(v);
+      }
+    }
+
+    updateItemFlights(dt) {
+      // Exact pickup flights (RocketMania.RWG 0x423270 cases 2/10/0xc & 0x424730):
+      // gem & match fly to score/match plate (40, 70); clock flies to lantern (376, 40)
+      // at 0.02/tick (0.50 s) and plays ice2 (0x34) + adds +10 s freeze on arrival!
+      if (!this.itemFlights || !this.itemFlights.length) return;
+      const stepDt = Math.min(dt, 0.05);
+      for (let i = this.itemFlights.length - 1; i >= 0; i--) {
+        const f = this.itemFlights[i];
+        f.progress += f.rate * stepDt;
+        const p = Math.min(1, f.progress);
+        f.x = f.sx + (f.tx - f.sx) * p;
+        f.y = f.sy + (f.ty - f.sy) * p - Math.sin(p * Math.PI) * 24;
+        if (f.progress < 1) continue;
+        this.itemFlights.splice(i, 1);
+        if (f.kind === "clock") {
+          this.game.sfx("ice2", { volume: 0.72 });
+          this.game.addFreeze(C.CLOCK_FREEZE_SEC || 10);
+        } else if (f.kind === "match") {
+          this.game.addMatches(1);
+        }
+      }
+    }
+
+    updateBombFuses(dt) {
+      // Exact lit-bomb fuse delay (RocketMania.RWG 0x423270 case 0 -> 0x424730 subtype 1):
+      // swells for 85 ticks (0.85 s) emitting sparks, then plays Explosion 01 (0x32) TWICE!
+      if (!this.bombFuses || !this.bombFuses.length) return;
+      for (let i = this.bombFuses.length - 1; i >= 0; i--) {
+        const bf = this.bombFuses[i];
+        bf.elapsed += dt;
+        if (bf.elapsed < bf.dur) continue;
+        this.bombFuses.splice(i, 1);
+        this.game.sfx("bomb", { volume: 0.85 });
+        this.game.sfx("bomb", { volume: 0.65, rate: 0.94 });
+        this.game.fx.explosion(bf.x, bf.y, 1.35, "#ffb347");
+        this.game.fx.shake(6, 0.35);
       }
     }
 
@@ -960,10 +1009,9 @@
       const comboBase = this.combo > 1 ? (isBackToBackCombo ? 4000 : 2000) : 0;
       const gained = addPts(fuseBase) + addPts(rocketBase) + addPts(comboBase) + addPts(multiBase) + addPts(gemPoints);
       this.game.addScore(gained);
-      // Note: Coins are NOT banked immediately at launch — they fly to the Coins Collected
-      // jar (135, 420) when the traveling spark reaches each coin tile (0x423270 case 6).
-      if (freeze) this.game.addFreeze(freeze);
-      if (matchGain) this.game.addMatches(matchGain);
+      // Note: Coins, clocks, gems, and bonus matches animate to their HUD targets
+      // and apply their arrival effects (coinBox / +10s ice freeze / +1 match) on landing
+      // (RocketMania.RWG 0x423270 & 0x424730).
       this.game.onLaunch({
         rockets: n, fuse: burnSet.size, gained, coinCount, gemPoints,
         combo: this.combo, rows: launched.map((r) => r.row),
@@ -999,8 +1047,11 @@
         set: burnSet, t: 0, dur: maxDelay + 0.18, done: false,
         destroyed, pendingBombs, pendingRockets, rocketOrders, launched: n,
       };
-      // RocketMania.RWG 0x425b50 & 0x429060: reset running fuse counter BEFORE initial sparks
-      // so every burnt tile increments the left-side score readout (1->5, 2->10, 12->60, ...).
+      // RocketMania.RWG 0x425b50 & 0x429060: reset running fuse & coin-touch counters
+      // BEFORE initial sparks so every burnt tile increments the left-side score readout
+      // and coin touch pitches escalate 0x29..0x2c (ting2/ting4/ting6/ting8).
+      this.coinTouchCount = 0;
+      this.gemTouchCount = 0;
       this.fuseCount = 0;
       this.sparks = [];
       const litRows = [];
@@ -1211,7 +1262,8 @@
         }
       }
       if (dropped > 0) {
-        this.game.sfx("ting", { volume: 0.55 });
+        // Sound table 0x004e6c48 ID 0x19: Magic Tinkeling Sound With Ping 01b
+        this.game.sfx("tinkle", { volume: 0.55 });
       }
       return total;
     }
@@ -1236,7 +1288,7 @@
         };
         dropped++;
       }
-      if (dropped > 0) this.game.sfx("ting", { volume: 0.55 });
+      if (dropped > 0) this.game.sfx("tinkle", { volume: 0.55 });
       return dropped;
     }
 

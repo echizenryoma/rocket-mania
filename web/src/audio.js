@@ -26,7 +26,7 @@
     corePreloaded: false,
   };
 
-  const CORE = ["rotate", "click", "launch", "fuse", "coin1", "coin5", "gem", "tinkle", "voiceWelcome", "voiceClickTile", "voiceLaunchFireworks", "voiceLevelUp", "voiceGetReady"];
+  const CORE = ["rotate", "click", "launch", "fuse", "bomb", "coin1", "coin2", "coin5", "coin10", "gem", "gem1", "gem2", "gem3", "gem4", "tinkle", "ice2", "ting2", "ting4", "ting6", "ting8", "rocketBuy", "upgrade2", "voiceWelcome", "voiceClickTile", "voiceLaunchFireworks", "voiceLevelUp", "voiceGetReady"];
 
   function assetPaths(file) {
     return ["assets/audio/" + file, "../assets/audio/" + file, "./assets/audio/" + file];

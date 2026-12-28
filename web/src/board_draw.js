@@ -122,6 +122,8 @@
       this.drawTorches(ctx, assets);
       this.drawRockets(ctx, assets);
       this.drawFuseScores(ctx);
+      this.drawBombFuses(ctx, assets);
+      this.drawItemFlights(ctx, assets);
       this.drawCoinFlights(ctx, assets);
       ctx.restore();
     },
@@ -182,6 +184,64 @@
           U.drawImageSafe(ctx, img, f.x - s / 2, f.y - s / 2, s, s);
         } else {
           ctx.fillStyle = "#ffd24a";
+          ctx.beginPath(); ctx.arc(f.x, f.y, s * 0.4, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+    },
+
+    drawBombFuses(ctx, assets) {
+      // Exact swelling lit-bomb animation (draw_entity_over.c case 1):
+      // scale = 1.0 + (elapsedTicks / 42) * 0.3 over 85 ticks (0.85 s).
+      if (!this.bombFuses || !this.bombFuses.length) return;
+      const img = assets.get("bomb");
+      for (const bf of this.bombFuses) {
+        const ticks = bf.elapsed * 100;
+        const scale = 1.0 + ticks * 0.023809523809523808 * 0.3;
+        const s = 34 * scale;
+        ctx.save();
+        const glow = assets.get("coinglow");
+        if (U.isImgValid(glow)) {
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = 0.55 + 0.3 * Math.sin(ticks * 0.6);
+          U.drawImageSafe(ctx, glow, bf.x - s * 0.7, bf.y - s * 0.7, s * 1.4, s * 1.4);
+          ctx.globalCompositeOperation = "source-over";
+          ctx.globalAlpha = 1;
+        }
+        if (U.isImgValid(img)) {
+          U.drawImageSafe(ctx, img, bf.x - s / 2, bf.y - s / 2, s, s);
+        } else {
+          ctx.fillStyle = "#ff7828";
+          ctx.beginPath(); ctx.arc(bf.x, bf.y, s * 0.42, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+    },
+
+    drawItemFlights(ctx, assets) {
+      // Flying gems, bonus matches -> (40, 70); clocks -> top lantern (376, 40)
+      if (!this.itemFlights || !this.itemFlights.length) return;
+      for (const f of this.itemFlights) {
+        const img = assets.get(f.sprite);
+        const s = 32;
+        ctx.save();
+        const glow = assets.get("coinglow");
+        if (U.isImgValid(glow)) {
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = 0.55;
+          U.drawImageSafe(ctx, glow, f.x - 24, f.y - 24, 48, 48);
+          ctx.globalCompositeOperation = "source-over";
+          ctx.globalAlpha = 1;
+        }
+        if (U.isImgValid(img)) {
+          if (f.kind === "match") {
+            const frame = Math.floor(this.time * 9) % 3;
+            U.drawFrameSafe(ctx, img, frame * 42, 0, 42, 42, f.x - s / 2, f.y - s / 2, s, s);
+          } else {
+            U.drawImageSafe(ctx, img, f.x - s / 2, f.y - s / 2, s, s);
+          }
+        } else {
+          ctx.fillStyle = f.kind === "clock" ? "#8be9ff" : "#ffe27a";
           ctx.beginPath(); ctx.arc(f.x, f.y, s * 0.4, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();

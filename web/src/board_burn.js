@@ -217,8 +217,18 @@
       const y = C.GRID.y + r * this.tile + 10;
       if (item.kind.startsWith("coin")) {
         const v = item.value || 1;
-        // Exact RocketMania.RWG 0x423270 case 6: detach coin and fly to Coins Collected
-        // jar at (135, 420) in 0.50 s (0.02/tick @ 100 Hz); coinBox increments on arrival!
+        // Exact RocketMania.RWG 0x423270 case 6 -> 0x423120:
+        // On spark touch, play pitch-escalated Ting based on coins HIT in this burn (board+0x490),
+        // NOT denomination: 0x29=ting2, 0x2a=ting4, 0x2b=ting6, 0x2c=ting8 (clamped).
+        // Denomination-specific Ching (0x09/0x0a/0x0b) plays when the coin arrives at the jar!
+        const hitIdx = this.coinTouchCount || 0;
+        this.coinTouchCount = hitIdx + 1;
+        const tingKeys = ["ting2", "ting4", "ting6", "ting8"];
+        this.game.sfx(tingKeys[Math.min(3, hitIdx)], { volume: 0.72 });
+        if (this.coinTouchCount > 1) {
+          this.game.fx.floating(x, y - 6, "Score x" + this.coinTouchCount, "#7dff5a", 16, 0.05);
+        }
+        // Detach coin and fly to Coins Collected jar at (135, 420) in 0.50 s (0.02/tick @ 100 Hz).
         this.coinFlights = this.coinFlights || [];
         this.coinFlights.push({
           sx: x, sy: y + 10,
@@ -232,18 +242,50 @@
       } else if (item.kind.startsWith("gem")) {
         const n = Number(item.kind.slice(3));
         const pts = Math.round((t.contactValue || 500) * this.game.diff.mult);
-        this.game.sfx("gem" + Math.min(4, n), { volume: 0.6 });
+        // 0x423270 case 2: escalating Gem Picked Up shift 1..4 (0x2e..0x31)
+        const gIdx = this.gemTouchCount || 0;
+        this.gemTouchCount = gIdx + 1;
+        this.game.sfx("gem" + Math.min(4, gIdx + 1), { volume: 0.68 });
+        this.itemFlights = this.itemFlights || [];
+        this.itemFlights.push({
+          kind: "gem", sprite: "gem0" + n,
+          sx: x, sy: y + 10, tx: 40, ty: 70, x, y: y + 10,
+          progress: 0, rate: 2.0,
+        });
         this.game.fx.floating(x, y, "+" + pts, "#79e8ff", 15);
         this.game.fx.spark(x, y + 10, "#79e8ff", 7, 90, { gravity: 50 });
       } else if (item.kind === "bomb") {
-        this.game.sfx("bomb", { volume: 0.8 });
-        this.game.fx.explosion(x, y + 10, 1.1, "#ffb347");
-        this.game.fx.shake(5, 0.35);
+        // 0x423270 case 0 -> 0x424730 subtype 1: plays Fuse Burning 01 (0x33) immediately,
+        // swells for 85 ticks (0.85 s), then detonates with double Explosion 01 (0x32)!
+        this.game.sfx("fuse", { volume: 0.72 });
+        this.bombFuses = this.bombFuses || [];
+        this.bombFuses.push({ x, y: y + 10, elapsed: 0, dur: 0.85 });
+        this.game.fx.spark(x, y + 10, "#ffe27a", 5, 70, { gravity: 60 });
       } else if (item.kind === "match") {
-        this.game.sfx("match1", { volume: 0.6 });
+        // 0x423270 case 10: escalating Gem Picked Up (0x2d..0x31), flies to (40, 70) in 0.50 s
+        const gIdx = this.gemTouchCount || 0;
+        this.gemTouchCount = gIdx + 1;
+        this.game.sfx(gIdx === 0 ? "gem" : ("gem" + Math.min(4, gIdx)), { volume: 0.62 });
+        this.itemFlights = this.itemFlights || [];
+        this.itemFlights.push({
+          kind: "match", sprite: "torch",
+          sx: x, sy: y + 10, tx: 40, ty: 70, x, y: y + 10,
+          progress: 0, rate: 2.0,
+        });
         this.game.fx.floating(x, y, "+1", "#ffe27a", 12);
       } else if (item.kind === "clock") {
-        this.game.sfx("ting", { volume: 0.55, rate: 1.1 });
+        // 0x423270 case 0xc: escalating Gem Picked Up (0x2d..0x31), flies to top lantern
+        // (376, 40) in 0.50 s; arrival plays ice2 (0x34) and freezes timer +10 s!
+        const gIdx = this.gemTouchCount || 0;
+        this.gemTouchCount = gIdx + 1;
+        this.game.sfx(gIdx === 0 ? "gem" : ("gem" + Math.min(4, gIdx)), { volume: 0.65 });
+        this.itemFlights = this.itemFlights || [];
+        this.itemFlights.push({
+          kind: "clock", sprite: "clock",
+          sx: x, sy: y + 10, tx: 376, ty: 40, x, y: y + 10,
+          progress: 0, rate: 2.0,
+        });
+        this.game.fx.spark(x, y + 10, "#8be9ff", 8, 85, { gravity: 35 });
       }
       t.item = null;
     },

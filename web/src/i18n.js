@@ -111,6 +111,8 @@
       hintCoinTitle: "Collect coins to upgrade rockets!",
       hintCoinLine1: "Coins drop when you launch many rockets at once.",
       hintCoinLine2: "Five coins will upgrade one rocket.",
+      upgradingRockets: "Upgrading\nRockets!",
+      bonusPointsTitle: "Bonus\nPoints!",
     },
     "zh-CN": {
       appTitle: "火箭狂欢！", appSubtitle: "豪华版 · 网页版", brand: "火箭狂欢 · 网页版",
@@ -218,6 +220,8 @@
       hintCoinTitle: "收集金币来升级火箭！",
       hintCoinLine1: "一次发射多枚火箭时，棋盘会掉落金币。",
       hintCoinLine2: "每收集 5 枚金币可升级 1 枚火箭。",
+      upgradingRockets: "正在升级\n火箭！",
+      bonusPointsTitle: "奖励\n分数！",
     },
     ja: {
       appTitle: "ロケットマニア！", appSubtitle: "デラックス · Web版", brand: "ロケットマニア · Web",
@@ -325,6 +329,8 @@
       hintCoinTitle: "コインを集めてロケットを強化！",
       hintCoinLine1: "一度に多くのロケットを打ち上げるとコインが落ちてきます。",
       hintCoinLine2: "コイン5枚でロケットが1段階アップグレードされます。",
+      upgradingRockets: "ロケットを\n強化中！",
+      bonusPointsTitle: "ボーナス\nポイント！",
     },
     fr: {
       appTitle: "Rocket Mania !", appSubtitle: "Deluxe · Édition Web", brand: "Rocket Mania · Web",
@@ -433,6 +439,8 @@
       hintCoinTitle: "Collectez des pièces pour améliorer vos fusées !",
       hintCoinLine1: "Les pièces tombent quand vous lancez plusieurs fusées à la fois.",
       hintCoinLine2: "Cinq pièces améliorent une fusée.",
+      upgradingRockets: "Amélioration\ndes fusées !",
+      bonusPointsTitle: "Points\nbonus !",
     },
     de: {
       appTitle: "Rocket Mania!", appSubtitle: "Deluxe · Web-Edition", brand: "Rocket Mania · Web",
@@ -541,6 +549,8 @@
       hintCoinTitle: "Sammle Münzen für Raketen-Upgrades!",
       hintCoinLine1: "Münzen fallen herab, wenn du mehrere Raketen gleichzeitig zündest.",
       hintCoinLine2: "Fünf Münzen verbessern eine Rakete.",
+      upgradingRockets: "Raketen-Upgrade\nläuft!",
+      bonusPointsTitle: "Bonus-\npunkte!",
     },
     es: {
       appTitle: "¡Rocket Mania!", appSubtitle: "Deluxe · Edición Web", brand: "Rocket Mania · Web",
@@ -649,6 +659,8 @@
       hintCoinTitle: "¡Recoge monedas para mejorar cohetes!",
       hintCoinLine1: "Las monedas caen al lanzar varios cohetes a la vez.",
       hintCoinLine2: "Cinco monedas mejoran un cohete.",
+      upgradingRockets: "¡Mejorando\ncohetes!",
+      bonusPointsTitle: "¡Puntos\nextra!",
     },
   };
 

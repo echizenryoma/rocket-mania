@@ -316,6 +316,7 @@
         else if (app.state === "playing") this.drawPlaying();
         else if (app.state === "paused") this.drawPlaying();
         else if (app.state === "levelclear") this.drawLevelClearCinematic();
+        else if (app.state === "upgrading") this.drawUpgrading();
         else if (app.state === "levelup") this.drawLevelUp();
         else if (app.state === "gameover") this.drawGameOver();
         else if (app.state === "highscores") this.drawHighScores();
@@ -1221,6 +1222,64 @@
       this.btn(190, 222, 260, 38, this.t("restart"), "restart", { style: "paper", fontSize: 15 });
       this.btn(190, 268, 260, 38, this.t("settings"), "settings", { style: "paper", fontSize: 15 });
       this.btn(190, 314, 260, 38, this.t("mainMenu"), "confirmMenu", { style: "paper", fontSize: 15 });
+    }
+
+    drawUpgrading() {
+      // Exact Sexy::BuyRocketsWidget::Draw (0x00401530, 0x00402070, 0x00401010):
+      // Shows cleared board behind flying coins (140, 397) -> rocket (512, 68+r*42)
+      // with additive rocket-glow flash (ticks 0x38..0x55 = 0.55..0.85 s).
+      const app = this.app, ctx = app.ctx, g = app.game, assets = app.assets;
+      const anim = app.upgradeAnim || { coins: [], isBonus: false };
+      this.drawSky(ctx, assets);
+      const pl = assets.get("poleleft"), pr = assets.get("poleright");
+      if (U.isImgValid(pl)) U.drawImageSafe(ctx, pl, C.POLE_L.x, C.POLE_L.y, C.POLE_L.w, C.POLE_L.h);
+      if (U.isImgValid(pr)) U.drawImageSafe(ctx, pr, C.POLE_R.x, C.POLE_R.y, C.POLE_R.w, C.POLE_R.h);
+      if (g.board) g.board.draw(ctx, assets);
+      g.fx.draw(ctx, assets);
+      this.vignette(ctx);
+      this.drawHUD(ctx, g, assets);
+      this.drawSidebar(ctx, g, assets);
+
+      // Headline text centered over board (Upgrading Rockets! / Bonus Points!)
+      const titleKey = anim.isBonus ? "bonusPointsTitle" : "upgradingRockets";
+      const lines = this.t(titleKey).split("\n");
+      const cx = C.GRID.x + (C.COLS * C.TILE) / 2;
+      ctx.save();
+      lines.forEach((line, i) => {
+        U.text(ctx, line, cx, 195 + i * 44, {
+          font: "bold 36px " + this.font("title"), align: "center",
+          fill: "#ffca36", stroke: "#5a1406", strokeWidth: 7, shadow: "rgba(0,0,0,.6)", shadowY: 3,
+        });
+      });
+      ctx.restore();
+
+      // Flying upgrade coins & additive upgraded-rocket glow flashes
+      const coinImg = assets.get("coingold");
+      const glowImg = assets.get("rocket-glow_glow");
+      for (const c of anim.coins) {
+        if (c.t < 0 || c.t >= 0.85) continue;
+        if (c.t < 0.55) {
+          const p = c.t / 0.55;
+          const x = c.sx + (c.tx - c.sx) * p;
+          const y = c.sy + (c.ty - c.sy) * p - Math.sin(p * Math.PI) * c.arc;
+          if (U.isImgValid(coinImg)) {
+            U.drawImageSafe(ctx, coinImg, x - 14, y - 14, 28, 28);
+          } else {
+            ctx.fillStyle = "#ffd24a";
+            ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.fill();
+          }
+        } else if (c.upgradeRow != null && U.isImgValid(glowImg)) {
+          // 0x401530 ticks 0x38..0x55: additive glow flash behind upgraded rocket
+          const gp = (c.t - 0.55) / 0.30;
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = Math.max(0, 1 - gp);
+          U.drawImageSafe(ctx, glowImg, c.tx - 24, c.ty - 24, 52, 66);
+          ctx.restore();
+        }
+      }
+      // Allow clicking anywhere to skip remaining wait
+      app.buttons.push({ x: 0, y: 0, w: 640, h: 480, action: "skipUpgrade", cursor: "pointer" });
     }
 
     drawLevelClearCinematic() {

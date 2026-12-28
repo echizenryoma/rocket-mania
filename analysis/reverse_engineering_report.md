@@ -437,3 +437,43 @@ Verified via assembly disassembly of `Sexy::TalkingHead::Draw` (`0x00416b10`, `e
 - `head` (`+0x828`): `(headX, 40.0 - headX)` (`idle headX = 15.0` → `(15, 25)`)
 - Earlier port placed `body.png` at `(0, 40)` and `head` at `(0, 0)` — a **45 px vertical error** exposing the neck stump (`y = 143`) below the dragon's jaw (`y ≈ 125`).
 - Anchoring `head` at `(0, 0)` keeps all call sites stable with exact relative offsets **`shadow (-15, 15)`** and **`body (0, -5)`**. Verified visually for both `talkinghead.png` and `headrotate2.png` (`v1_neck/check_dragon.png`).
+
+## 24. Coin Drop, Flame-Touch & Jar-Arrival Audio Logic (`00:44–00:45`, 2026-12-28)
+
+Verified directly from `source/RocketMania.RWG` sound table `0x004e6c48` and decompiled functions `0x00423d10`, `0x00423120`, and `0x00424730`:
+
+| Moment | Function / Address | Sound Table IDs (`0x004e6c48`) | Rule |
+|---|---|---|---|
+| Coin / bonus match drops onto board | `0x00423d10` (`ev_17db7993…`) | `0x19` = `Magic Tinkeling Sound With Ping 01b` (`tinkle`) | Played once per dropped coin/matchstick. |
+| Flame spark touches coin tile | `0x00423270` case `6` → `0x00423120` (`ev_c6c685c1…`) | `0x29` = `Ting 02b shift 2` (`ting2`), `0x2a` = `shift 4` (`ting4`), `0x2b` = `shift 6` (`ting6`), `0x2c` = `shift 8` (`ting8`) | **Escalates by number of coins touched in the current burn (`board+0x490`, clamped at `0x2c`), NOT by denomination!** Also spawns `"Score x N"` when `board+0x490 >= 2`. |
+| Flying coin arrives at jar `(135, 420)` | `0x00424730` subtype `7` (`ev_f1ad08aa…`) | `0x09` = `Ching 01` (`coin1`), `0x0a` = `Ching 02` (`coin2`), `0x0b` = `Ching 05` (`coin5`) | **Varies by denomination**: `1 → 0x09`, `2 → 0x0a`, `5 → 0x0b`, `10 → 0x0a + 0x0b` (plays both!). |
+
+- **Web Port Status**: **Restored** in [`audio.js`](../web/src/audio.js) (`CORE` preload), [`board.js`](../web/src/board.js) (`coinTouchCount` reset + `tinkle` drop cue), and [`board_burn.js`](../web/src/board_burn.js) (`ting2`/`ting4`/`ting6`/`ting8` escalation + `"Score xN"` popup on spark touch).
+
+## 25. Bomb, Clock (Time Freeze), Gem & Bonus Match Audio & Animations (2026-12-28)
+
+Decompiled from `source/RocketMania.RWG` (`0x00423270`, `0x00424730`, `draw_entity_over.c`) and matched against sound table `0x004e6c48`:
+
+| Item | On Spark Touch (`0x00423270`) | Animation | On Detonation / Arrival (`0x00424730`) |
+|---|---|---|---|
+| **Bomb** (`case 0 → 1`) | `0x33` = `Fuse Burning 01` (`fuse`) | Swells `scale = 1.0 + ticks * (1/42) * 0.3` for **`85` ticks (`0.85 s`)** (`draw_entity_over.c` line 259) | Plays `0x32` = `Explosion 01` (`bomb`) **twice**, screen shake (`0.25 s`), circular blast `dr² + dc² <= 12` (`0x427c50`). |
+| **Clock** (`case 0xc → 0xd`) | `0x2d..0x31` = `Gem Picked Up` (`gem`..`gem4`, escalating by `board+0x494`) | Flies to top lantern **`(376, 40)`** at `0.02/tick` (`0.50 s`) | Plays `0x34` = `ot_new_ice_cubes_02b` (`ice2`), adds **`+10 s`** (`1000` ticks) freeze time, lanterns turn frozen. |
+| **Gem** (`case 2 → 3`) | `0x2e..0x31` = `Gem Picked Up shift 1..4` (`gem1`..`gem4`, escalating by `board+0x494`) | Flies to score plate **`(40, 70)`** at `0.02/tick` (`0.50 s`) | Adds gem value (`500/600/700/800/1000 × diffMult`). |
+| **Bonus Match** (`case 10 → 0xb`) | `0x2d..0x31` = `Gem Picked Up` (`gem`..`gem4`, escalating by `board+0x494`) | Flies to **`(40, 70)`** at `0.02/tick` (`0.50 s`) | Adds `+1` match (overflow >= 20 converts to bonus score). |
+
+- **Web Port Status**: **Restored** in [`config.js`](../web/src/config.js) (`ice2`), [`audio.js`](../web/src/audio.js) (`CORE` preload), [`board.js`](../web/src/board.js) (`bombFuses`, `itemFlights`, `gemTouchCount`), [`board_burn.js`](../web/src/board_burn.js), and [`board_draw.js`](../web/src/board_draw.js).
+
+## 26. Rocket Upgrade Coin-Flight Animation (`Sexy::BuyRocketsWidget`, 2026-12-28)
+
+Decompiled from `source/RocketMania.RWG` (`0x00401010`, `0x00402070`, `0x00401530`, `0x0042ae10`, `0x0042ada0`, `0x0042add0`):
+
+- **Cost & selection (`0x0042ae10` / `0x0042ada0`, `ev_bc59b241…` / `ev_b5fe7fec…`)**: **`5` coins** per `+1` rocket tier (max `10`). Priority order **`[4, 5, 3, 6, 2, 7, 1, 8, 0]`** (center-outward), capped at the highest tier with `>= 3` rockets.
+- **Parallel staggered coin stream (`0x00401010`, `ev_ce0872c4…`)**:
+  - For each upgrading rocket row `r`, spawns **5 coins** staggered **`-0x32` (`-0.50 s`)** apart from the Coins Collected jar **`(0x8c, 0x18d)` = `(140, 397)`** to rocket **`(colToX(6)+10, rowToY(r)-10)` = `(512, 68 + r*42)`**.
+  - When all rockets are max tier (`10`), up to **15 coins** fly staggered **`-0xe` (`-0.14 s`)** to the score plate **`(60, 45)`** converting `coinBox * 500 * diffMult` into `"Bonus Points!"`.
+- **Exact tick timeline & sounds (`0x00402070`, `ev_cce778f9…` / `0x00401530`, `ev_7319fc04…`)**:
+  - **`tick 0`**: `coinBox -= 1`, plays **`0x11` = `coin_leaving_treasure_chest_05.ogg`** (`coin10`).
+  - **`tick 0..0x37` (`0..0.55 s`)**: coin arcs to target rocket.
+  - **`tick 0x37` (`0.55 s`)**: plays **`0x1a` = `rocket_being_bought_02.ogg`** (`rocketBuy`) + sparkle burst. On the **5th coin (`i === 4`)**, bumps `rocketLevels[r] += 1` (`0x0042add0`) and plays **`0x26` = `magic_rocket_upgraded_03.ogg`** (`upgrade2`).
+  - **`tick 0x38..0x55` (`0.55..0.85 s`)**: additive `rocket-glow_glow` flash behind the upgraded rocket.
+- **Web Port Status**: **Restored** in [`config.js`](../web/src/config.js) (`rocketBuy`), [`audio.js`](../web/src/audio.js) (`CORE` preload), [`i18n.js`](../web/src/i18n.js) (6-language), [`game.js`](../web/src/game.js) (`planRocketUpgrades()`), [`ui.js`](../web/src/ui.js) (`drawUpgrading()`), and [`main.js`](../web/src/main.js) (`startUpgradeSequence()` / `updateUpgradeAnim()` / `?atb_ui=upgrade`).

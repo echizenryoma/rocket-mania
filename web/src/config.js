@@ -175,6 +175,7 @@
       hint: "hint_popup_01",
       lantern: "lantern_01",
       danger: "timer_danger_06",
+      rocketBuy: "rocket_being_bought_02",
       upgrade: "magic_rocket_upgraded_02",
       upgrade2: "magic_rocket_upgraded_03",
       crowd1: "crowd_applause_01",
@@ -202,6 +203,7 @@
       dragon: "dragon_breathing_fire_05",
       tinkle: "magic_tinkeling_sound_with_ping_01b",
       ice: "ot_new_ice_cubes_01b",
+      ice2: "ot_new_ice_cubes_02b",
       // Original dragon voice lines recovered from RWG sound table 0x004e6c48 (IDs 0x36..0x40)
       voiceClickTile: "click_on_the_tile_to_rotate_it_01",
       voiceGameOver: "game_over_02",
