@@ -427,3 +427,13 @@ Verified against `video/video1.mkv` (`v1_dragon/strip.png`) and decompiled from 
   - Default resting mouth frame is **`4`** (closed smile); mouth frames only cycle while a voice line is actively playing.
   - During gameplay the dragon stays permanently emerged (`outofhole06.png`) and never retracts/disappears back into the hole.
 - **Web Port Status**: **Restored** in [`ui.js`](../web/src/ui.js) (`sidebarDragonFrame` returns `5`, `sidebarDragonOut` returns `1`, `drawSidebarDragon` applies the exact sway frequencies + subtle tilt and keeps frame `4` when silent).
+
+## 23. Dragon Head-Body Neck Alignment Fix (`00:09`, 2026-12-28)
+
+Verified via assembly disassembly of `Sexy::TalkingHead::Draw` (`0x00416b10`, `ev_ea77f550…`) and `.rdata` double constant `0x004c7790 = 40.0` against `video/video1.mkv` (`v1_neck/n_02.png`):
+
+- `shadow.png` (`+0x90`): `(0, 0x28)` = `(0, 40)`
+- `body.png` (`+0x88`): `(headX, 0x14)` = `(headX, 20)`
+- `head` (`+0x828`): `(headX, 40.0 - headX)` (`idle headX = 15.0` → `(15, 25)`)
+- Earlier port placed `body.png` at `(0, 40)` and `head` at `(0, 0)` — a **45 px vertical error** exposing the neck stump (`y = 143`) below the dragon's jaw (`y ≈ 125`).
+- Anchoring `head` at `(0, 0)` keeps all call sites stable with exact relative offsets **`shadow (-15, 15)`** and **`body (0, -5)`**. Verified visually for both `talkinghead.png` and `headrotate2.png` (`v1_neck/check_dragon.png`).

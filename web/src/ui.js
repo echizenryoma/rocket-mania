@@ -243,8 +243,11 @@
     }
 
     drawDragon(ctx, assets, x, y, scale, time, opts) {
-      // Exact 1:1 sprite alignment matching video1.mkv menu.png / fire_14.png & RWG 0x416b10:
-      // body.png (180x294) at (0, +40), talkinghead.png or headrotate2.png (180x175) at (0, 0).
+      // Exact sprite alignment recovered from TalkingHead::Draw (0x00416b10, asm) & 00:09 (n_02.png):
+      //   shadow (+0x90) at (0, 40)
+      //   body   (+0x88) at (headX, 20)
+      //   head   (+0x828) at (headX, 40.0 - headX)   [0x004c7790 = 40.0, idle headX = 15.0]
+      // Anchoring head at (0, 0) yields exact relative offsets: shadow (-15, 15), body (0, -5).
       const o = opts || {};
       const sc = scale || 1;
       const bob = o.noBob ? 0 : Math.sin(time * 1.8) * 3.5;
@@ -261,25 +264,25 @@
       if (o.aura) {
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        const aura = ctx.createRadialGradient(90, 155, 25, 90, 155, 135);
-        aura.addColorStop(0, "rgba(255,250,240,0.28)");
+        const aura = ctx.createRadialGradient(90, 140, 25, 90, 140, 130);
+        aura.addColorStop(0, "rgba(255,250,240,0.22)");
         aura.addColorStop(1, "rgba(255,250,240,0)");
         ctx.fillStyle = aura;
-        ctx.beginPath(); ctx.arc(90, 155, 135, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(90, 140, 130, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
 
       if (U.isImgValid(shadow)) {
         ctx.save();
         ctx.globalAlpha = 0.28;
-        U.drawImageSafe(ctx, shadow, 0, 40, 180, 294);
+        U.drawImageSafe(ctx, shadow, -15, 15, 180, 294);
         ctx.restore();
       }
       if (U.isImgValid(body)) {
-        U.drawImageSafe(ctx, body, 0, 40, 180, 294);
+        U.drawImageSafe(ctx, body, 0, -5, 180, 294);
       } else {
         ctx.fillStyle = "#3fbf8a";
-        ctx.beginPath(); ctx.ellipse(90, 220, 62, 82, 0, 0, 6.28); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(90, 180, 62, 82, 0, 0, 6.28); ctx.fill();
       }
       if (U.isImgValid(head)) {
         ctx.save();
