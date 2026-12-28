@@ -26,7 +26,7 @@
     corePreloaded: false,
   };
 
-  const CORE = ["rotate", "click", "launch", "fuse", "coin1", "coin5", "gem", "tinkle"];
+  const CORE = ["rotate", "click", "launch", "fuse", "coin1", "coin5", "gem", "tinkle", "voiceWelcome", "voiceClickTile", "voiceLaunchFireworks", "voiceLevelUp", "voiceGetReady"];
 
   function assetPaths(file) {
     return ["assets/audio/" + file, "../assets/audio/" + file, "./assets/audio/" + file];

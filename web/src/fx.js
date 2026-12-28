@@ -138,7 +138,7 @@
         if (r.trail > 0.018) {
           r.trail = 0;
           // 0x425a80 + video1.mkv fire_01..02: blazing explosion.png fireball plume behind rocket
-          const ex = r.x - 14, ey = r.y + r.size * 0.42;
+          const ex = r.x - r.size * 0.36, ey = r.y + r.size * 0.38;
           if (this.particles.length < this.maxParticles) {
             this.particles.push({
               kind: "fireball", x: ex + U.rand(-3, 3), y: ey + U.rand(-3, 3),
@@ -165,7 +165,7 @@
         if (U.isImgValid(sprite)) {
           ctx.save();
           ctx.translate(r.x, r.y);
-          ctx.rotate(-0.65);
+          // rocket01..10.png are already oriented diagonally along the flight vector
           ctx.globalAlpha = Math.max(0, Math.min(1, 1.4 - r.t * 0.4));
           U.drawImageSafe(ctx, sprite, -r.size / 2, -r.size / 2, r.size, r.size);
           ctx.restore();

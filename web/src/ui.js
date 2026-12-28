@@ -234,10 +234,11 @@
         }
       }
       const city = assets.get("city");
-      if (U.isImgValid(city)) U.drawImageSafe(ctx, city, 58, 300, 524, 65);
+      // Exact Board::Draw (0x41f540): city at (116, 317), ground at (116, 382)
+      if (U.isImgValid(city)) U.drawImageSafe(ctx, city, 116, 317, city.naturalWidth || 524, city.naturalHeight || 65);
       const ground = assets.get("ground");
-      if (U.isImgValid(ground)) U.drawImageSafe(ctx, ground, 58, 358, 524, 98);
-      else { ctx.fillStyle = "#1a2a20"; ctx.fillRect(0, 360, 640, 120); }
+      if (U.isImgValid(ground)) U.drawImageSafe(ctx, ground, 116, 382, ground.naturalWidth || 524, ground.naturalHeight || 98);
+      else { ctx.fillStyle = "#1a2a20"; ctx.fillRect(0, 382, 640, 98); }
       ctx.fillStyle = "rgba(4,12,22,.10)"; ctx.fillRect(0, 0, 640, 480);
     }
 
@@ -285,6 +286,14 @@
         ctx.translate(90, 108);
         ctx.rotate(tilt);
         U.drawImageSafe(ctx, head, -90, -108, 180, 175);
+        // Animate dragon mouth when speaking a voice line (talkingheadmouths.png, 5 frames @ 180x175)
+        if (o.talking && headName === "talkinghead") {
+          const mouths = assets.get("talkingheadmouths");
+          if (U.isImgValid(mouths)) {
+            const frame = Math.floor(time * 9) % 5;
+            U.drawFrameSafe(ctx, mouths, frame * 180, 0, 180, 175, -90, -108, 180, 175);
+          }
+        }
         ctx.restore();
       }
       ctx.restore();
@@ -299,6 +308,7 @@
       try {
         if (app.state === "boot") this.drawLoading();
         else if (app.state === "menu") this.drawMenu();
+        else if (app.state === "continue") this.drawContinue();
         else if (app.state === "difficulty") this.drawDifficulty();
         else if (app.state === "playing") this.drawPlaying();
         else if (app.state === "paused") this.drawPlaying();
@@ -320,6 +330,7 @@
     }
 
     drawLoading() {
+      // Exact Sexy::LoadingScreen::Draw (0x410bb0) & Update (0x4111b0) + video1.mkv 00:05-00:07
       const app = this.app, ctx = app.ctx, assets = app.assets;
       const splash = assets.get("loadinggraphic");
       if (U.isImgValid(splash)) {
@@ -333,27 +344,63 @@
           fill: "#b82214", stroke: "#ffe7a8", strokeWidth: 6,
         });
       }
-      // Exact progress bar rect measured from video/video1.mkv f_05.png -> (155, 407, 329, 17)
-      const pct = app.loadTotal ? U.clamp(app.loadLoaded / app.loadTotal, 0, 1) : 0;
+      const realPct = app.loadTotal ? U.clamp(app.loadLoaded / app.loadTotal, 0, 1) : 0;
+      const animPct = app.loadAnimPct != null ? app.loadAnimPct : realPct;
+      const pct = Math.min(realPct, animPct);
+      const ready = realPct >= 1 && animPct >= 1;
+
+      // Exact bar rect measured from load_02..06.png: (155, 407, 329, 17)
       const bx = 155, by = 407, bw = 329, bh = 17;
       ctx.save();
+      // Subtle stepped-corner recessed track
       ctx.fillStyle = "rgba(186,154,104,0.85)";
       ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
       ctx.strokeStyle = "#8a5a24";
       ctx.lineWidth = 1.5;
       ctx.strokeRect(bx - 1, by - 1, bw + 2, bh + 2);
-      const fillW = Math.max(4, Math.round(bw * pct));
-      const bg = ctx.createLinearGradient(bx, 0, bx + bw, 0);
-      bg.addColorStop(0, "#e69a28");
-      bg.addColorStop(0.5, "#f7c43e");
-      bg.addColorStop(1, "#d95b1e");
-      ctx.fillStyle = bg;
-      ctx.fillRect(bx, by, fillW, bh);
+
+      // Amber-gold gradient fill (matches load_02 -> load_04)
+      const fillW = Math.round(bw * pct);
+      if (fillW > 0) {
+        const bg = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+        bg.addColorStop(0, "#c85814");
+        bg.addColorStop(0.5, "#e8a828");
+        bg.addColorStop(1, "#f2c842");
+        ctx.fillStyle = bg;
+        ctx.fillRect(bx, by, fillW, bh);
+
+        // Exact 16-pixel cosine-feathered leading edge from LoadingScreen::Draw (0x410bb0):
+        // alpha = cos(i * 0.0981746875) = cos(i * PI / 32) for i = 0..15
+        if (!ready) {
+          for (let i = 0; i < 16; i++) {
+            const lx = bx + fillW + i;
+            if (lx >= bx + bw) break;
+            const a = Math.max(0, Math.cos(i * 0.0981746875));
+            ctx.fillStyle = "rgba(255,222,120," + (a * 0.85).toFixed(3) + ")";
+            ctx.fillRect(lx, by, 1, bh);
+          }
+        }
+      }
       ctx.restore();
-      U.text(ctx, pct >= 1 ? this.t("clickToStart").toUpperCase() : this.t("loadingAssets"), 320, 452, {
-        font: "bold 20px " + this.font("display"), align: "center",
-        fill: "#b82a18", stroke: "rgba(255,244,218,0.85)", strokeWidth: 2,
-      });
+
+      // Exact "CLICK HERE TO PLAY!" button from 0x4104b0 & 0x4111b0:
+      // centered at x=320, y=438 (0x1b6), h=26 (0x1a); normal #b40000, hover #eb7d05
+      if (ready) {
+        const p = app.pointer || { x: -99, y: -99 };
+        const rect = { x: 170, y: 432, w: 300, h: 32 };
+        const hover = U.hit(p.x, p.y, rect);
+        U.text(ctx, this.t("clickToStart").toUpperCase(), 320, 455, {
+          font: "bold 20px " + this.font("display"), align: "center",
+          fill: hover ? "#eb7d05" : "#b40000",
+          stroke: "rgba(255,244,218,0.8)", strokeWidth: 2,
+        });
+        app.buttons.push({ x: 0, y: 0, w: 640, h: 480, action: "startFromLoading", cursor: "pointer" });
+      } else {
+        U.text(ctx, this.t("loadingAssets"), 320, 454, {
+          font: "bold 16px " + this.font("display"), align: "center",
+          fill: "#8f3218", stroke: "rgba(255,244,218,0.7)", strokeWidth: 1.5,
+        });
+      }
     }
 
     drawMenu() {
@@ -385,7 +432,9 @@
       const enter = U.easeOutBack(U.clamp(this.menuTime / 0.75, 0, 1));
       const dx = U.lerp(130, 165, enter);
       const dy = U.lerp(42, 86, enter);
-      this.drawDragon(ctx, assets, dx, dy, 1.0, app.time, { head: "talkinghead", aura: true });
+      this.drawDragon(ctx, assets, dx, dy, 1.0, app.time, {
+        head: "talkinghead", aura: true, talking: (app.dragonTalkUntil || 0) > app.time,
+      });
 
       U.text(ctx, this.t("appTitle"), 320, 62, {
         font: "bold 56px " + this.font("title"), align: "center",
@@ -416,30 +465,120 @@
       this.vignette(ctx);
     }
 
-    drawDifficulty() {
-      const app = this.app, ctx = app.ctx, assets = app.assets;
-      U.coverImage(ctx, assets.get("selectback"), 0, 0, 640, 480);
-      ctx.fillStyle = "rgba(4,14,18,.66)"; ctx.fillRect(0, 0, 640, 480);
-      this.panel(104, 74, 432, 340, { title: this.t(BRAND_MODE(this.app.pendingMode)) });
-      const mode = C.MODES[this.app.pendingMode] || C.MODES.classic;
-      U.text(ctx, this.t(mode.key === "classic" ? "goalClassic" : mode.key === "arcade" ? "goalArcade" : "goalStrategy"),
-        320, 122, { font: "13px " + this.font("display"), align: "center", fill: "#3b2412" });
-      // three big rows
-      let y = 150;
-      for (const d of ["easy", "medium", "hard"]) {
-        const cfg = C.DIFFICULTY[d];
-        this.btn(146, y, 348, 48, this.t(cfg.labelKey) + "   ×" + cfg.mult + (cfg.timer ? "   " + U.formatTime(cfg.timer) : ""),
-          (function (dd) { return function () { app.startGame(app.pendingMode, dd); }; })(d),
-          { style: "gold", fontSize: 18 });
-        y += 58;
+    drawSteppedDialogButton(ctx, assets, x, y, w, h, label, action, opts) {
+      const o = opts || {};
+      const p = this.app.pointer || { x: -99, y: -99 };
+      const hover = U.hit(p.x, p.y, { x, y, w, h });
+      const dbtn = assets.get("dialogbutton");
+      ctx.save();
+      if (U.isImgValid(dbtn)) {
+        U.drawImageSafe(ctx, dbtn, x, y, w, h);
+        if (hover) {
+          ctx.fillStyle = "rgba(255,248,210,0.22)";
+          ctx.fillRect(x + 6, y + 4, w - 12, h - 8);
+        }
+      } else {
+        this.paperButton(ctx, x, y, w, h, "", hover, {});
       }
-      this.btn(218, 344, 204, 38, this.t("back"), "menu", { style: "paper", fontSize: 15 });
+      U.text(ctx, label, x + w / 2, y + h / 2 + (o.fontSize || 19) * 0.34, {
+        font: "bold " + (o.fontSize || 19) + "px " + this.font("title"), align: "center",
+        fill: hover ? "#1b584b" : "#3a786b",
+      });
+      ctx.restore();
+      this.app.buttons.push({ x, y, w, h, action, cursor: "pointer" });
+    }
+
+    drawContinue() {
+      // Exact Sexy::ContinueDialog (0x402630, 0x402ba0, 0x402b20) + video1.mkv diff_04.png
+      const app = this.app, ctx = app.ctx, assets = app.assets;
+      const bg = assets.get("selectback");
+      U.coverImage(ctx, bg, 0, 0, 640, 480);
+      ctx.fillStyle = "rgba(6,18,22,0.18)"; ctx.fillRect(0, 0, 640, 480);
+
+      // Left-side parchment dialog.png (4, 26, 314, 424)
+      const dx = 4, dy = 26, dw = 314, dh = 424;
+      const dlg = assets.get("dialog");
+      if (U.isImgValid(dlg)) U.drawImageSafe(ctx, dlg, dx, dy, dw, dh);
+      else this.panel(dx, dy, dw, dh, { c1: "#d8d1be", c2: "#cec7b4", c3: "#c0b8a2", border: "#2f6d61", borderW: 6, r: 6 });
+
+      const cx = dx + dw / 2;
+      U.text(ctx, this.t("continueTitle"), cx, dy + 65, {
+        font: "bold 30px " + this.font("title"), align: "center", fill: "#215c50",
+      });
+      const bodyFont = "bold 13px " + this.font("body");
+      U.text(ctx, this.t("continueLine1"), cx, dy + 118, { font: bodyFont, align: "center", fill: "#386b60" });
+      U.text(ctx, this.t("continueLine2"), cx, dy + 144, { font: bodyFont, align: "center", fill: "#386b60" });
+      U.text(ctx, this.t("continueLine3"), cx, dy + 170, { font: bodyFont, align: "center", fill: "#386b60" });
+      U.text(ctx, this.t("continueLine4"), cx, dy + 216, { font: bodyFont, align: "center", fill: "#386b60" });
+
+      const mode = app.pendingMode || "classic";
+      this.drawSteppedDialogButton(ctx, assets, dx + 26, dy + dh - 150, dw - 52, 48,
+        this.t("newGameBtn"), () => { app.state = "difficulty"; }, { fontSize: 18 });
+      this.drawSteppedDialogButton(ctx, assets, dx + 26, dy + dh - 90, dw - 52, 48,
+        this.t("continueSavedBtn"), () => { app.resumeSavedGame(mode); }, { fontSize: 16 });
+
+      // Footer summary matching 0x402ba0: "( Level %d, Score %d, Difficulty %s )"
+      const sv = app.pendingSaved || { level: 1, score: 0, difficulty: "easy" };
+      const diffLbl = this.t(C.DIFFICULTY[sv.difficulty || "easy"].labelKey);
+      const summary = mode === "strategy"
+        ? this.t("savedSummaryNoLvl", { s: sv.score || 0, d: diffLbl })
+        : this.t("savedSummary", { l: sv.level || 1, s: sv.score || 0, d: diffLbl });
+      U.text(ctx, summary, cx, dy + dh - 18, {
+        font: "11px " + this.font("body"), align: "center", fill: "#5a726c",
+      });
+
+      // Dragon floating beside dialog overlapping its right edge (exact diff_04.png framing)
+      this.drawDragon(ctx, assets, 232, 66, 0.96, app.time, {
+        head: "talkinghead", aura: true, talking: (app.dragonTalkUntil || 0) > app.time,
+      });
+      this.vignette(ctx);
+    }
+
+    drawDifficulty() {
+      // Exact Sexy::DifficultyDialog (0x404380, 0x404b20, 0x404a70) + video1.mkv diff_06.png
+      const app = this.app, ctx = app.ctx, assets = app.assets;
+      const bg = assets.get("selectback");
+      U.coverImage(ctx, bg, 0, 0, 640, 480);
+      ctx.fillStyle = "rgba(6,18,22,0.18)"; ctx.fillRect(0, 0, 640, 480);
+
+      // Left-side parchment dialog.png (4, 26, 314, 424)
+      const dx = 4, dy = 26, dw = 314, dh = 424;
+      const dlg = assets.get("dialog");
+      if (U.isImgValid(dlg)) U.drawImageSafe(ctx, dlg, dx, dy, dw, dh);
+      else this.panel(dx, dy, dw, dh, { c1: "#d8d1be", c2: "#cec7b4", c3: "#c0b8a2", border: "#2f6d61", borderW: 6, r: 6 });
+
+      const cx = dx + dw / 2;
+      U.text(ctx, this.t("difficultyTitle"), cx, dy + 65, {
+        font: "bold 30px " + this.font("title"), align: "center", fill: "#215c50",
+      });
+
+      const mode = app.pendingMode || "classic";
+      const rows = [
+        ["easy", dy + dh - 300, 48],
+        ["medium", dy + dh - 240, 48],
+        ["hard", dy + dh - 180, 48],
+      ];
+      for (const [d, ry, rh] of rows) {
+        const cfg = C.DIFFICULTY[d];
+        this.drawSteppedDialogButton(ctx, assets, dx + 26, ry, dw - 52, rh,
+          this.t(cfg.labelKey).toUpperCase(),
+          (function (dd) { return function () { app.startGame(mode, dd); }; })(d),
+          { fontSize: 20 });
+      }
+      this.drawSteppedDialogButton(ctx, assets, dx + 26, dy + dh - 85, dw - 52, 42,
+        this.t("cancel").toUpperCase(), "menu", { fontSize: 18 });
+
+      // Dragon floating right next to dialog (exact diff_06.png framing)
+      this.drawDragon(ctx, assets, 304, 108, 0.96, app.time, {
+        head: "talkinghead", aura: true, talking: (app.dragonTalkUntil || 0) > app.time,
+      });
+      this.vignette(ctx);
     }
 
     drawPlaying() {
       const app = this.app, ctx = app.ctx, g = app.game, assets = app.assets;
       this.drawSky(ctx, assets);
-      // Poles behind the board.
+      // Poles behind the board (video1.mkv t22_02.png).
       const pl = assets.get("poleleft"), pr = assets.get("poleright");
       if (U.isImgValid(pl)) U.drawImageSafe(ctx, pl, C.POLE_L.x, C.POLE_L.y, C.POLE_L.w, C.POLE_L.h);
       if (U.isImgValid(pr)) U.drawImageSafe(ctx, pr, C.POLE_R.x, C.POLE_R.y, C.POLE_R.w, C.POLE_R.h);
@@ -448,8 +587,29 @@
       this.vignette(ctx);
       this.drawHUD(ctx, g, assets);
       this.drawSidebar(ctx, g, assets);
-      if (g.state === "playing" && g.board && g.board.overDropZone(app.pointer.x, app.pointer.y) && g.modeCfg.falling) {
-        U.text(ctx, this.t("dropTiles"), 366, 54, {
+      if (app.hintBubble && g.state === "playing" && !app.showPause && !app.modeIntro) {
+        this.drawHintBubble(ctx, g, assets, app.hintBubble);
+      }
+      // Golden "Get Ready!" banner synced with get_ready_02.ogg (video1.mkv g_02.png, 0x41f540)
+      if ((app.getReadyTimer || 0) > 0 && g.state === "playing" && !app.modeIntro && !app.showPause) {
+        const gt = app.getReadyTimer;
+        const alpha = gt < 0.35 ? U.clamp(gt / 0.35, 0, 1) : 1;
+        const pop = U.easeOutBack(U.clamp((1.5 - gt) / 0.25, 0, 1));
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(C.GRID.x + (C.COLS * C.TILE) / 2, 226);
+        ctx.scale(pop, pop);
+        U.text(ctx, this.t("getReady"), 0, 0, {
+          font: "bold 46px " + this.font("title"), align: "center",
+          fill: "#ffca36", stroke: "#5a1406", strokeWidth: 8, shadow: "rgba(0,0,0,.6)", shadowY: 4,
+        });
+        ctx.restore();
+      }
+      if (app.modeIntro && app.state === "playing") {
+        this.drawModeIntro(ctx, assets, app.modeIntro);
+      }
+      if (g.state === "playing" && !app.modeIntro && g.board && g.board.overDropZone(app.pointer.x, app.pointer.y) && g.modeCfg.falling) {
+        U.text(ctx, this.t("dropTiles"), C.GRID.x + (C.COLS * C.TILE) / 2, 66, {
           font: "bold 13px " + this.font("display"), align: "center", fill: "#fff2b8",
           stroke: "rgba(20,8,2,.85)", strokeWidth: 3,
         });
@@ -457,28 +617,42 @@
     }
 
     drawHUD(ctx, g, assets) {
+      // Top wire connecting pole arches (video1.mkv t22_02.png).
+      const wire = assets.get("wire");
+      const wcfg = C.WIRE || { x: 257, y: 36, w: 234, h: 17 };
+      if (g.modeCfg.timer || g.mode === "classic") {
+        if (U.isImgValid(wire)) {
+          U.drawImageSafe(ctx, wire, wcfg.x, wcfg.y, wcfg.w, wcfg.h);
+        } else {
+          ctx.save();
+          ctx.strokeStyle = "rgba(210,195,180,.55)"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(C.GRID.x + 2, 38); ctx.quadraticCurveTo(C.GRID.x + 126, 44, C.GRID.x + 250, 38); ctx.stroke();
+          ctx.restore();
+        }
+      }
       if (g.modeCfg.timer) {
-        const lit = Math.ceil((g.timeLeft / Math.max(1, g.timeMax)) * 9);
+        const count = 10;
+        const lit = Math.ceil((g.timeLeft / Math.max(1, g.timeMax)) * count);
         const frozen = g.freezeTime > 0;
         ctx.save();
-        ctx.strokeStyle = "rgba(245,215,150,.4)"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(C.GRID.x + 2, 22); ctx.lineTo(C.GRID.x + 250, 22); ctx.stroke();
-        for (let i = 0; i < 9; i++) {
-          const x = C.GRID.x + 5 + i * 27.5;
-          const y = 24;
-          const glow = assets.get("coinglow");
+        const glow = assets.get("coinglow");
+        for (let i = 0; i < count; i++) {
+          // Exact measured centers on t22_02.png: 273.5, 295.5, ... 471.5 (22px spacing)
+          const x = 263 + i * 22;
+          const sag = Math.sin(((i + 0.5) / count) * Math.PI) * 3.5;
+          const y = 41 + sag;
           if (i < lit) {
             ctx.save();
             ctx.globalCompositeOperation = "lighter";
-            ctx.globalAlpha = frozen ? 0.4 : 0.4 + 0.15 * Math.sin(this.app.time * 4 + i);
-            if (U.isImgValid(glow)) U.drawImageSafe(ctx, glow, x - 9, y - 8, 38, 38);
+            ctx.globalAlpha = frozen ? 0.38 : 0.42 + 0.14 * Math.sin(this.app.time * 4 + i);
+            if (U.isImgValid(glow)) U.drawImageSafe(ctx, glow, x - 9, y - 6, 40, 40);
             ctx.restore();
           }
           const img = assets.get(frozen && i < lit ? "lanternfrozen" : i < lit ? "lanternon" : "lanterndim");
-          if (U.isImgValid(img)) U.drawImageSafe(ctx, img, x, y, 18, 25);
+          if (U.isImgValid(img)) U.drawImageSafe(ctx, img, x, y, 22, 30);
           else {
             ctx.fillStyle = i < lit ? "#ffd24a" : "#4d5d5a";
-            ctx.fillRect(x + 3, y + 5, 12, 15);
+            ctx.fillRect(x + 4, y + 6, 14, 18);
           }
         }
         ctx.restore();
@@ -489,12 +663,12 @@
         ctx.globalAlpha = 0.55 + 0.2 * Math.sin(this.app.time * 3);
         ctx.strokeStyle = "#ffd24a"; ctx.lineWidth = 2;
         ctx.setLineDash([5, 5]);
-        ctx.strokeRect(C.GRID.x + 4, 26, C.GRID.x + 244 - C.GRID.x - 4, 30);
+        ctx.strokeRect(C.GRID.x + 4, 34, C.COLS * C.TILE - 8, 36);
         ctx.setLineDash([]);
         ctx.restore();
       }
       if (g.mode === "strategy") {
-        U.text(ctx, this.t("matchesLeft", { n: g.matchCount }), C.GRID.x + 126, 54, {
+        U.text(ctx, this.t("matchesLeft", { n: g.matchCount }), C.GRID.x + (C.COLS * C.TILE) / 2, 66, {
           font: "bold 14px " + this.font("display"), align: "center",
           fill: g.matchCount <= 3 ? "#ff8a6a" : "#ffe9b8", stroke: "rgba(10,4,2,.9)", strokeWidth: 3,
         });
@@ -502,7 +676,7 @@
       if (g.combo > 1) {
         const pulse = 1 + 0.06 * Math.sin(this.app.time * 8);
         ctx.save();
-        ctx.translate(500, 92); ctx.scale(pulse, pulse);
+        ctx.translate(514, 92); ctx.scale(pulse, pulse);
         U.text(ctx, this.t("combo", { n: g.combo }), 0, 0, {
           font: "bold 18px " + this.font("display"), align: "center",
           fill: "#8ef0b8", stroke: "rgba(8,28,16,.9)", strokeWidth: 4,
@@ -514,25 +688,13 @@
       }
     }
 
-    sidebarDragonFrame(t) {
-      const cycle = 6.0;
-      const tt = ((t % cycle) + cycle) % cycle;
-      if (tt < 0.8) return 0;
-      if (tt < 1.3) return Math.min(5, Math.floor(((tt - 0.8) / 0.5) * 6));
-      if (tt < 4.8) return 5;
-      if (tt < 5.3) return Math.max(0, 5 - Math.floor(((tt - 4.8) / 0.5) * 6));
-      return 0;
+    sidebarDragonFrame() {
+      // Stays fully emerged (outofhole06) during gameplay (video1.mkv 00:35-00:37 strip.png).
+      return 5;
     }
 
-    sidebarDragonOut(t) {
-      // 0 = inside the hole, 1 = fully out, matching sidebarDragonFrame timing.
-      const cycle = 6.0;
-      const tt = ((t % cycle) + cycle) % cycle;
-      if (tt < 0.8) return 0;
-      if (tt < 1.3) return U.easeOutCubic((tt - 0.8) / 0.5);
-      if (tt < 4.8) return 1;
-      if (tt < 5.3) return 1 - U.easeOutCubic((tt - 4.8) / 0.5);
-      return 0;
+    sidebarDragonOut() {
+      return 1;
     }
 
     coinChestLevel(n) {
@@ -541,31 +703,44 @@
     }
 
     drawSidebarDragon(ctx, assets) {
-      // The six out-of-hole plates are an emerge/hold/retract loop (104×102 at 13,329).
-      const idx = this.sidebarDragonFrame(this.app.time);
-      const out = this.sidebarDragonOut(this.app.time);
-      const img = assets.get("outofhole" + String(idx + 1).padStart(2, "0"));
+      // Exact RocketMania.RWG TalkingHead::Update (0x004166b0) & video1.mkv 00:35-00:37:
+      // Dragon stays permanently out (outofhole06) and NEVER retracts/disappears during gameplay;
+      // gentle Lissajous sway: x uses sin((tick + 0x1bb) * 0.02), y uses sin(tick / 36).
+      const tick = this.app.time * 100;
+      const sway = Math.sin((tick + 0x1bb) * 0.02);
+      const bob = Math.sin(tick * 0.027777777777777776);
+      const img = assets.get("outofhole06");
       if (U.isImgValid(img)) U.drawImageSafe(ctx, img, 13, 329, 104, 102);
       else {
         ctx.fillStyle = "rgba(4,12,10,.85)";
         ctx.beginPath(); ctx.arc(65, 380, 44, 0, Math.PI * 2); ctx.fill();
       }
-      // The wide talking head sits on top of the hole plate so the dragon
-      // reaches well outside the frame, like the original sidebar art.
       const head = assets.get("talkinghead");
-      if (!U.isImgValid(head) || out < 0.03) return;
-      const hh = 84 + 50 * out;
+      if (!U.isImgValid(head)) return;
+      const hh = 134;
       const hw = hh * (180 / 175);
-      const hx = 62 - hw / 2 + 3 * out;
-      const hy = 433 - hh + Math.sin(this.app.time * 2.2) * 1.5 * out;
+      const hx = 65 - hw / 2 + sway * 4.0;
+      const hy = 299 + bob * 1.8;
       ctx.save();
-      ctx.globalAlpha = Math.min(1, out * 1.5);
-      U.drawImageSafe(ctx, head, hx, hy, hw, hh);
+      // Soft white aura around peeking dragon matching video1.mkv t22_02.png / strip.png
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const aura = ctx.createRadialGradient(hx + hw * 0.5, hy + hh * 0.56, 12, hx + hw * 0.5, hy + hh * 0.56, hw * 0.62);
+      aura.addColorStop(0, "rgba(255,250,240,0.34)");
+      aura.addColorStop(1, "rgba(255,250,240,0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath(); ctx.arc(hx + hw * 0.5, hy + hh * 0.56, hw * 0.62, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.translate(hx + hw * 0.5, hy + hh * 0.62);
+      ctx.rotate(sway * 0.03);
+      U.drawImageSafe(ctx, head, -hw * 0.5, -hh * 0.62, hw, hh);
       const mouths = assets.get("talkingheadmouths");
-      if (U.isImgValid(mouths) && out > 0.85) {
-        // Five snout plates give the head a chattering, alive mouth.
-        const frame = Math.floor(this.app.time * 6) % 5;
-        U.drawFrameSafe(ctx, mouths, frame * 180, 0, 180, 175, hx, hy, hw, hh);
+      if (U.isImgValid(mouths)) {
+        // Default resting mouth frame is 4 (closed smile, 0x004166b0 line 111);
+        // only animate mouth frames while a voice line is actively speaking!
+        const talking = (this.app.dragonTalkUntil || 0) > this.app.time;
+        const frame = talking ? (Math.floor(this.app.time * 9) % 5) : 4;
+        U.drawFrameSafe(ctx, mouths, frame * 180, 0, 180, 175, -hw * 0.5, -hh * 0.62, hw, hh);
       }
       ctx.restore();
     }
@@ -592,48 +767,29 @@
       U.text(ctx, this.t(g.modeCfg.nameKey) + " · " + this.t(g.diff.labelKey), 64, 157, {
         font: "10px " + this.font("display"), align: "center", fill: "#f3d6a0",
       });
-      // Timer / progress strip.
-      if (g.modeCfg.timer && !g.levelComplete) {
-        const frac = U.clamp(g.timeLeft / Math.max(1, g.timeMax), 0, 1);
-        ctx.fillStyle = "rgba(20,10,4,.55)";
-        U.roundRect(ctx, 8, 167, 112, 7, 3); ctx.fill();
-        const tg = ctx.createLinearGradient(8, 0, 120, 0);
-        tg.addColorStop(0, frac < 0.25 ? "#ff5b3a" : "#ffb43a");
-        tg.addColorStop(1, "#ffe68a");
-        ctx.fillStyle = tg;
-        U.roundRect(ctx, 8, 167, Math.max(3, 112 * frac), 7, 3); ctx.fill();
-      } else {
-        const prog = g.mode === "strategy" ? 1 : Math.min(1, g.launchedThisLevel / Math.max(1, g.target));
-        ctx.fillStyle = "rgba(20,10,4,.55)";
-        U.roundRect(ctx, 8, 167, 112, 7, 3); ctx.fill();
-        const pg = ctx.createLinearGradient(8, 0, 120, 0);
-        pg.addColorStop(0, "#ff9c24"); pg.addColorStop(1, "#ffe27a");
-        ctx.fillStyle = pg;
-        U.roundRect(ctx, 8, 167, Math.max(3, 112 * prog), 7, 3); ctx.fill();
-      }
-      // Counter line.
+      // Counter line (clean inset box matching video1.mkv t22_02.png — no overlapping bar).
       const rocketIcon = assets.get("rocketx");
       if (g.mode === "strategy") {
         const torch = assets.get("torch");
         if (U.isImgValid(torch)) {
           const frame = Math.floor(this.app.time * 7) % 3;
-          U.drawFrameSafe(ctx, torch, frame * 42, 0, 42, 42, 3, 169, 34, 34);
+          U.drawFrameSafe(ctx, torch, frame * 42, 0, 42, 42, 8, 170, 32, 32);
         } else {
           const flame = assets.get("matchflame");
           if (U.isImgValid(flame)) {
             const frame = Math.floor(this.app.time * 12) % 10;
-            U.drawFrameSafe(ctx, flame, frame * 50, 0, 50, 60, 6, 172, 26, 31);
+            U.drawFrameSafe(ctx, flame, frame * 50, 0, 50, 60, 10, 172, 26, 31);
           }
         }
-        U.text(ctx, this.t("matchesLeft", { n: g.matchCount }), 82, 194, {
-          font: "bold 11.5px " + this.font("display"), align: "center", fill: GOLD,
+        U.text(ctx, this.t("matchesLeft", { n: g.matchCount }), 82, 192, {
+          font: "bold 12px " + this.font("display"), align: "center", fill: GOLD,
           stroke: "rgba(10,4,2,.85)", strokeWidth: 3,
         });
       } else {
-        if (U.isImgValid(rocketIcon)) U.drawImageSafe(ctx, rocketIcon, 6, 172, 30, 30);
+        if (U.isImgValid(rocketIcon)) U.drawImageSafe(ctx, rocketIcon, 9, 171, 30, 30);
         const left = Math.max(0, g.target - g.launchedThisLevel);
-        U.text(ctx, this.t("rocketsToLaunch", { n: left }), 82, 194, {
-          font: "bold 11.5px " + this.font("display"), align: "center", fill: GOLD,
+        U.text(ctx, this.t("rocketsToLaunch", { n: left }), 82, 192, {
+          font: "bold 12px " + this.font("display"), align: "center", fill: GOLD,
           stroke: "rgba(10,4,2,.85)", strokeWidth: 3,
         });
       }
@@ -652,15 +808,398 @@
         } else {
           ctx.fillStyle = "#b98a35"; U.roundRect(ctx, cx, cy, cw, ch, 6); ctx.fill();
         }
-        U.text(ctx, String(n), cx + cw / 2, cy + ch * 0.74, {
-          font: "bold 15px " + this.font("title"), align: "center", fill: "#fff6d6",
-          stroke: "rgba(64,32,4,.95)", strokeWidth: 3,
+        U.text(ctx, String(n), 167, 447, {
+          font: "bold 15px " + this.font("title"), align: "center", fill: "#edf8e8",
+          stroke: "rgba(32,20,4,.9)", strokeWidth: 2.5,
         });
-        U.text(ctx, this.t("coinsShort"), cx + cw / 2, cy + ch + 9, {
-          font: "8px " + this.font("display"), align: "center", fill: "#f6e7c1",
-          stroke: "rgba(0,0,0,.6)", strokeWidth: 2,
+        U.text(ctx, this.t("coinsCollected"), 129, 468, {
+          font: "9.5px " + this.font("display"), align: "left", fill: "#d9e4d4",
+          stroke: "rgba(0,0,0,.78)", strokeWidth: 2.2,
         });
       }
+    }
+
+    wrapLines(ctx, text, maxW) {
+      const out = [];
+      const paras = String(text || "").split("\n");
+      for (const para of paras) {
+        if (!para.trim()) { out.push(""); continue; }
+        if (/\s/.test(para)) {
+          let line = "";
+          for (const word of para.split(/\s+/)) {
+            const test = line ? line + " " + word : word;
+            if (line && ctx.measureText(test).width > maxW) {
+              out.push(line); line = word;
+            } else line = test;
+          }
+          if (line) out.push(line);
+        } else {
+          let line = "";
+          for (const ch of para) {
+            const test = line + ch;
+            if (line && ctx.measureText(test).width > maxW) {
+              out.push(line); line = ch;
+            } else line = test;
+          }
+          if (line) out.push(line);
+        }
+      }
+      return out;
+    }
+
+    drawModeIntro(ctx, assets, intro) {
+      // Exact Sexy::HintDialog::Draw (0x40aef0, 0x409b60, 0x409ef0, 0x40a890, 0x40acc0, 0x40a3c0, 0x40a0e0, 0x40a210)
+      const mode = intro.mode || "classic";
+      const t = intro.t || 0;
+      const ticks = Math.floor(t * 100);
+      const app = this.app;
+
+      // Compact single-topic HintDialog case 6: "Collect coins to upgrade rockets!" (0x40aef0 + video1.mkv h_02/h_04.png)
+      if (mode === "coinUpgrade") {
+        const dx = 52, dy = 78, dw = 536, dh = 262;
+        ctx.save();
+        ctx.fillStyle = "rgba(4,12,14,0.36)";
+        ctx.fillRect(0, 0, 640, 480);
+        const dlg = assets.get("dialog");
+        if (U.isImgValid(dlg)) {
+          U.drawImageSafe(ctx, dlg, dx, dy, dw, dh);
+        } else {
+          this.panel(dx, dy, dw, dh, { c1: "#d8d1be", c2: "#cec7b4", c3: "#c0b8a2", border: "#2f6d61", borderW: 6, r: 8 });
+        }
+        U.text(ctx, this.t("hintCoinTitle"), dx + dw / 2, dy + 54, {
+          font: "bold 26px " + this.font("title"), align: "center", fill: "#215c50",
+        });
+        // Fading golden 5 coin icon (h_02 translucent -> h_04 solid)
+        const coinImg = assets.get("coingold");
+        const coinAlpha = U.clamp(0.25 + t * 0.9, 0, 1);
+        ctx.save();
+        ctx.globalAlpha = coinAlpha;
+        if (U.isImgValid(coinImg)) {
+          U.drawImageSafe(ctx, coinImg, dx + dw / 2 - 19, dy + 78, 38, 38);
+        } else {
+          ctx.fillStyle = "#f4c430";
+          ctx.beginPath(); ctx.arc(dx + dw / 2, dy + 97, 17, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+        U.text(ctx, this.t("hintCoinLine1"), dx + dw / 2, dy + 146, {
+          font: "bold 14.5px " + this.font("body"), align: "center", fill: "#384a45",
+        });
+        U.text(ctx, this.t("hintCoinLine2"), dx + dw / 2, dy + 169, {
+          font: "bold 14.5px " + this.font("body"), align: "center", fill: "#384a45",
+        });
+        // "Click Here To Play" button (dialogbutton.png)
+        const bx = dx + 130, by = dy + dh - 62, bw = 264, bh = 40;
+        const p = app.pointer || { x: -99, y: -99 };
+        const hover = U.hit(p.x, p.y, { x: bx, y: by, w: bw, h: bh });
+        const dbtn = assets.get("dialogbutton");
+        if (U.isImgValid(dbtn)) {
+          U.drawImageSafe(ctx, dbtn, bx, by, bw, bh);
+          if (hover) {
+            ctx.fillStyle = "rgba(255,250,220,0.28)";
+            ctx.fillRect(bx + 6, by + 4, bw - 12, bh - 8);
+          }
+        } else {
+          this.paperButton(ctx, bx, by, bw, bh, "", hover, {});
+        }
+        U.text(ctx, this.t("clickHereToPlay"), bx + bw / 2, by + 26, {
+          font: "bold 17px " + this.font("display"), align: "center",
+          fill: hover ? "#195246" : "#3a6b60",
+        });
+        app.buttons.push({ x: bx, y: by, w: bw, h: bh, action: "dismissIntro", cursor: "pointer" });
+        // "Don't show this again" checkbox (checkboxes.png)
+        const cbx = bx + bw + 14, cby = by + 8;
+        const cbImg = assets.get("checkboxes");
+        if (U.isImgValid(cbImg)) {
+          U.drawFrameSafe(ctx, cbImg, intro.dontShow ? 24 : 0, 0, 24, 24, cbx, cby, 24, 24);
+        } else {
+          ctx.fillStyle = "#1f2422"; ctx.fillRect(cbx + 4, cby + 4, 16, 16);
+        }
+        const dLines = this.t("dontShowAgain").split("\n");
+        U.text(ctx, dLines[0] || "", cbx + 29, cby + 10, {
+          font: "bold 10.5px " + this.font("body"), fill: "#2e5f55",
+        });
+        if (dLines[1]) {
+          U.text(ctx, dLines[1], cbx + 29, cby + 22, {
+            font: "bold 10.5px " + this.font("body"), fill: "#2e5f55",
+          });
+        }
+        app.buttons.push({ x: cbx - 2, y: cby - 4, w: 108, h: 32, action: "toggleIntroSkip", cursor: "pointer" });
+        ctx.restore();
+        return;
+      }
+
+      ctx.save();
+      ctx.fillStyle = "rgba(4,12,14,0.48)";
+      ctx.fillRect(0, 0, 640, 480);
+
+      // Outer parchment dialog frame (dialog.png)
+      const dlg = assets.get("dialog");
+      if (U.isImgValid(dlg)) {
+        U.drawImageSafe(ctx, dlg, 12, 10, 616, 460);
+      } else {
+        this.panel(12, 10, 616, 460, { c1: "#d8d1be", c2: "#cec7b4", c3: "#c0b8a2", border: "#2f6d61", borderW: 6, r: 8 });
+      }
+
+      // Title (y=50 per 0x40aef0) + subtitle in teal
+      const modeLabel = this.t(BRAND_MODE(mode));
+      const baseTitle = this.t("appTitle").replace(/[!！]+$/, "");
+      U.text(ctx, baseTitle + " " + modeLabel, 320, 56, {
+        font: "bold 32px " + this.font("title"), align: "center", fill: "#215c50",
+      });
+      const subKey = mode === "arcade" ? "introGoalArcade" : mode === "strategy" ? "introGoalStrategy" : "goalClassic";
+      U.text(ctx, this.t(subKey), 320, 86, {
+        font: "bold 16px " + this.font("display"), align: "center", fill: "#386b60",
+      });
+
+      // Exact inner teal tray rects from 0x40aef0:
+      // Classic (case 2): 3 cards inside CRect(30, 100, 560, 280)
+      // Arcade  (case 0) & Strategy (case 1): 4 cards inside CRect(24, 110, 572, 260)
+      const isFour = mode === "arcade" || mode === "strategy";
+      const tray = isFour ? { x: 34, y: 110, w: 572, h: 266 } : { x: 40, y: 100, w: 560, h: 280 };
+      ctx.fillStyle = "#427f72";
+      U.roundRect(ctx, tray.x, tray.y, tray.w, tray.h, 12);
+      ctx.fill();
+
+      const cards = mode === "arcade"
+        ? [
+            { img: "help1", key: "introClassic1", anim: "spin" },
+            { img: "help5", key: "introArcadeDrag", anim: "drag" },
+            { img: "help8", key: "introArcade2", anim: "count", countText: "12" },
+            { img: "help0", key: "introArcade3", anim: "danger" },
+          ]
+        : mode === "strategy"
+        ? [
+            { img: "help1", key: "introClassic1", anim: "spin" },
+            { img: "help4", key: "introStrategy2", anim: "count", countText: "10" },
+            { img: "help6", key: "introStrategy3" },
+            { img: "help7", key: "introStrategy4", anim: "torch" },
+          ]
+        : [
+            { img: "help1", key: "introClassic1", anim: "spin" },
+            { img: "help3", key: "introClassic2", anim: "count", countText: "12" },
+            { img: "help2", key: "introClassic3", anim: "lantern" },
+          ];
+
+      const nCards = cards.length;
+      const cw = 130, ch = 236;
+      const gap = (tray.w - nCards * cw) / (nCards + 1);
+      const cardY = isFour ? 124 : 122;
+
+      for (let i = 0; i < nCards; i++) {
+        // Exact HintDialog fade-in schedule: card i starts at i*100 ticks (i*1.0s), fades over 100 ticks (1.0s)
+        const cardTicks = ticks - i * 100;
+        if (cardTicks < 0) continue;
+        const alpha = U.clamp(cardTicks / 100, 0, 1);
+        const cx = tray.x + gap + i * (cw + gap);
+        const card = cards[i];
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const img = assets.get(card.img);
+        if (U.isImgValid(img)) {
+          U.drawImageSafe(ctx, img, cx, cardY, cw, ch);
+        } else {
+          ctx.fillStyle = "#dfd7c4";
+          U.roundRect(ctx, cx + 10, cardY + 124, 110, 102, 8); ctx.fill();
+        }
+        // Card 0 (0x409b60): animated rotating corner tile inside help1.png's 42x42 black cutout (x=43, y=41)
+        if (card.anim === "spin") {
+          const pipes = assets.get("pipes_white");
+          const local = cardTicks % 800;
+          const phase = Math.floor(local / 25) % 8;
+          const rotIdx = 3 - Math.floor(Math.floor(local / 25) / 8) % 4;
+          const ang = phase === 0 ? -Math.min(1, (local % 25) * 0.04) * Math.PI * 0.5 : 0;
+          ctx.save();
+          ctx.beginPath(); ctx.rect(cx + 43, cardY + 41, 42, 42); ctx.clip();
+          ctx.fillStyle = "#2d5d43"; ctx.fillRect(cx + 43, cardY + 41, 42, 42);
+          if (U.isImgValid(pipes)) {
+            ctx.translate(cx + 64, cardY + 62);
+            ctx.rotate(ang);
+            U.drawFrameSafe(ctx, pipes, ((rotIdx % 4) * 42), 42, 42, 42, -21, -21, 42, 42);
+          }
+          ctx.restore();
+        } else if (card.anim === "drag") {
+          // 0x40acc0: tile slides left-right every 400 ticks over 100 ticks
+          const local = Math.max(0, cardTicks) % 800;
+          const slide = local < 400 ? Math.min(1, local / 100) : Math.max(0, 1 - (local - 400) / 100);
+          const ox = cx + 24 + slide * 42;
+          const pipes = assets.get("pipes_white");
+          if (U.isImgValid(pipes)) {
+            U.drawFrameSafe(ctx, pipes, 0, 0, 42, 42, ox, cardY + 43, 42, 42);
+          }
+        } else if (card.anim === "danger") {
+          // 0x40a3c0: highlightwarning flashes every 50/100 ticks
+          if (cardTicks >= 100 && (cardTicks % 100) < 50) {
+            const hl = assets.get("highlightdanger");
+            if (U.isImgValid(hl)) {
+              ctx.save();
+              ctx.globalCompositeOperation = "lighter";
+              ctx.globalAlpha = alpha * 0.55;
+              U.drawImageSafe(ctx, hl, cx + 20, cardY + 26, 42, 42);
+              U.drawImageSafe(ctx, hl, cx + 62, cardY + 26, 42, 42);
+              U.drawImageSafe(ctx, hl, cx + 20, cardY + 68, 42, 42);
+              U.drawImageSafe(ctx, hl, cx + 62, cardY + 68, 42, 42);
+              ctx.restore();
+            }
+          }
+        } else if (card.anim === "torch") {
+          // 0x40a210: animated blue torch (row 2 of torch.png, 3 frames at 15 ticks/frame)
+          const torch = assets.get("torch");
+          if (U.isImgValid(torch)) {
+            const frame = Math.floor((Math.max(0, cardTicks) % 45) / 15);
+            U.drawFrameSafe(ctx, torch, frame * 42, 84, 42, 42, cx + 48, cardY + 35, 42, 42);
+          }
+        }
+        // Localized caption inside the bottom cream panel of the card
+        ctx.font = (isFour ? "11px " : "12px ") + this.font("body");
+        const lines = this.wrapLines(ctx, this.t(card.key), 98);
+        const lh = isFour ? 13.5 : 14.5;
+        const totalH = lines.length * lh;
+        let ly = cardY + 178 - totalH / 2 + 10;
+        for (const line of lines) {
+          if (line) {
+            U.text(ctx, line, cx + 65, ly, {
+              font: (isFour ? "11px " : "12px ") + this.font("body"), align: "center", fill: "#384a45",
+            });
+          }
+          ly += lh;
+        }
+        ctx.restore();
+      }
+
+      // Bottom "Click Here To Play" button using dialogbutton.png
+      const bx = 148, by = 411, bw = 344, bh = 42;
+      const p = app.pointer || { x: -99, y: -99 };
+      const hover = U.hit(p.x, p.y, { x: bx, y: by, w: bw, h: bh });
+      const dbtn = assets.get("dialogbutton");
+      if (U.isImgValid(dbtn)) {
+        ctx.save();
+        U.drawImageSafe(ctx, dbtn, bx, by, bw, bh);
+        if (hover) {
+          ctx.fillStyle = "rgba(255,250,220,0.22)";
+          ctx.fillRect(bx + 6, by + 4, bw - 12, bh - 8);
+        }
+        ctx.restore();
+      } else {
+        this.paperButton(ctx, bx, by, bw, bh, "", hover, {});
+      }
+      U.text(ctx, this.t("clickHereToPlay"), bx + bw / 2, by + 27, {
+        font: "bold 19px " + this.font("display"), align: "center",
+        fill: hover ? "#195246" : "#3a6b60",
+      });
+      app.buttons.push({ x: bx, y: by, w: bw, h: bh, action: "dismissIntro", cursor: "pointer" });
+
+      // "Don't show this again" checkbox using checkboxes.png (48x24, 2 frames)
+      const cbx = 502, cby = 420;
+      const cbImg = assets.get("checkboxes");
+      if (U.isImgValid(cbImg)) {
+        U.drawFrameSafe(ctx, cbImg, intro.dontShow ? 24 : 0, 0, 24, 24, cbx, cby, 24, 24);
+      } else {
+        ctx.fillStyle = "#1f2422"; ctx.fillRect(cbx + 4, cby + 4, 16, 16);
+        if (intro.dontShow) {
+          ctx.strokeStyle = "#5cf2c8"; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(cbx + 6, cby + 12); ctx.lineTo(cbx + 11, cby + 17); ctx.lineTo(cbx + 19, cby + 7); ctx.stroke();
+        }
+      }
+      const dLines = this.t("dontShowAgain").split("\n");
+      U.text(ctx, dLines[0] || "", cbx + 29, cby + 10, {
+        font: "bold 11px " + this.font("body"), fill: "#2e5f55",
+      });
+      if (dLines[1]) {
+        U.text(ctx, dLines[1], cbx + 29, cby + 23, {
+          font: "bold 11px " + this.font("body"), fill: "#2e5f55",
+        });
+      }
+      app.buttons.push({ x: cbx - 2, y: cby - 4, w: 112, h: 34, action: "toggleIntroSkip", cursor: "pointer" });
+      ctx.restore();
+    }
+
+    drawHintBubble(ctx, g, assets, hint) {
+      // First-move in-game dragon + localized speech bubble matching video1.mkv t16_03.png
+      const ts = C.TILE;
+      const tx = C.GRID.x + hint.c * ts;
+      const ty = C.GRID.y + hint.r * ts;
+      const tcx = tx + ts / 2, tcy = ty + ts / 2;
+      const fade = U.clamp((hint.t || 0) / 0.3, 0, 1);
+
+      ctx.save();
+      ctx.globalAlpha = fade;
+
+      // Pulsing highlight on the target tile
+      const hp = assets.get("hintonpiece");
+      if (U.isImgValid(hp)) {
+        ctx.save();
+        ctx.globalAlpha = fade * (0.68 + 0.28 * Math.sin(this.app.time * 6));
+        U.drawImageSafe(ctx, hp, tx, ty, ts, ts);
+        ctx.restore();
+      } else {
+        ctx.strokeStyle = "#ffe070"; ctx.lineWidth = 3;
+        ctx.strokeRect(tx + 2, ty + 2, ts - 4, ts - 4);
+      }
+
+      // Speech bubble positioned cleanly above the target tile
+      const bw = 164, bh = 114;
+      const bx = U.clamp(tcx - bw / 2, C.GRID.x + 8, C.GRID.x + C.COLS * ts - bw - 8);
+      const by = Math.max(82, ty - bh - 34);
+      const tailX = U.clamp(tcx, bx + 26, bx + bw - 26);
+
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.45)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
+      ctx.fillStyle = "#e6dbc2";
+      ctx.strokeStyle = "#4c8074";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(bx + 12, by);
+      ctx.lineTo(bx + bw - 12, by);
+      ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + 12);
+      ctx.lineTo(bx + bw, by + bh - 12);
+      ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - 12, by + bh);
+      ctx.lineTo(tailX + 10, by + bh);
+      ctx.lineTo(tailX + 10, by + bh + 18);
+      ctx.lineTo(tailX + 19, by + bh + 18);
+      ctx.lineTo(tailX, by + bh + 34);
+      ctx.lineTo(tailX - 19, by + bh + 18);
+      ctx.lineTo(tailX - 10, by + bh + 18);
+      ctx.lineTo(tailX - 10, by + bh);
+      ctx.lineTo(bx + 12, by + bh);
+      ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - 12);
+      ctx.lineTo(bx, by + 12);
+      ctx.quadraticCurveTo(bx, by, bx + 12, by);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.stroke();
+      ctx.restore();
+
+      // Localized hint text inside the bubble
+      ctx.font = "12px " + this.font("body");
+      const lines = this.wrapLines(ctx, this.t("hintRotateToLaunch"), bw - 22);
+      const lh = 15.5;
+      let ly = by + bh / 2 - (lines.length * lh) / 2 + 11;
+      for (const line of lines) {
+        if (line) {
+          U.text(ctx, line, bx + bw / 2, ly, {
+            font: "12px " + this.font("body"), align: "center", fill: "#304842",
+          });
+        }
+        ly += lh;
+      }
+
+      // Friendly curved rotation arrow on the target tile
+      ctx.save();
+      ctx.translate(tcx, tcy);
+      ctx.rotate(this.app.time * 2.2);
+      ctx.strokeStyle = "#76d8c4"; ctx.lineWidth = 3; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(0, 0, 22, -Math.PI * 0.25, Math.PI * 0.35); ctx.stroke();
+      ctx.fillStyle = "#76d8c4";
+      ctx.beginPath();
+      ctx.moveTo(10, 24); ctx.lineTo(4, 15); ctx.lineTo(17, 17); ctx.closePath(); ctx.fill();
+      ctx.restore();
+
+      // Floating dragon peeking from the left side of the bubble (matching t16_03.png)
+      this.drawDragon(ctx, assets, Math.max(126, bx - 108), by + 12, 0.72, this.app.time, {
+        head: "talkinghead", aura: true, talking: (this.app.dragonTalkUntil || 0) > this.app.time,
+      });
+      ctx.restore();
     }
 
     drawPauseOverlay() {
@@ -720,6 +1259,33 @@
         }
       }
 
+      // Multicolored tile-clear star sparkles (RocketMania.RWG 0x427d00 preset 0xb, video1.mkv c_08..c_10)
+      if (c.sparkles && c.sparkles.length) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (const sp of c.sparkles) {
+          const r = Math.max(0, Math.min(1, sp.life / Math.max(1, sp.maxLife)));
+          const rad = sp.size * (0.45 + 0.55 * r);
+          const alpha = r < 0.25 ? r / 0.25 : 0.9;
+          ctx.save();
+          ctx.translate(sp.x, sp.y);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = sp.color;
+          // Crisp 4-point star sparkle matching original night-sky bursts
+          ctx.beginPath();
+          for (let k = 0; k < 8; k++) {
+            const ang = (k * Math.PI) / 4;
+            const len = k % 2 === 0 ? rad * 0.58 : rad * 0.16;
+            const px = Math.cos(ang) * len, py = Math.sin(ang) * len;
+            if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
       // Authentic dragon fire particle stream (RocketMania.RWG 0x4194d0 case 0):
       // additive 15-frame explosion.png (675x91, 45x91 per frame), frame = 14 - ftol(life/maxLife * 14).
       const expImg = assets.get("explosion");
@@ -768,11 +1334,11 @@
       }
       ctx.restore();
 
-      // Bold golden "Level Up!" banner floating across the board (video1.mkv fire_04..12)
-      if (t >= 0.4 && t < 4.0) {
-        const pop = U.easeOutBack(U.clamp((t - 0.4) / 0.35, 0, 1));
+      // Bold golden "Level Up!" banner floating across the board (0x425940 + video1.mkv c_01..c_11)
+      if (t >= 0.0 && t < 4.0) {
+        const pop = U.easeOutBack(U.clamp(t / 0.35, 0, 1));
         ctx.save();
-        ctx.translate(366, 200);
+        ctx.translate(C.GRID.x + (C.COLS * C.TILE) / 2, 200);
         ctx.scale(pop, pop);
         U.text(ctx, this.t("levelUpTitle"), 0, 0, {
           font: "bold 46px " + this.font("title"), align: "center",
@@ -800,45 +1366,152 @@
     }
 
     drawLevelUp() {
-      const app = this.app, ctx = app.ctx, assets = app.assets;
-      const r = app.levelResult || (app.game.result || {});
-      U.coverImage(ctx, assets.get("RankBackground"), 0, 0, 640, 480);
-      ctx.fillStyle = "rgba(4,10,12,.35)"; ctx.fillRect(0, 0, 640, 480);
-      this.vignette(ctx);
-      this.drawDragon(ctx, assets, 438, 128, 0.92, app.time, { head: "talkinghead", aura: true });
-      U.text(ctx, this.t("wellDone"), 320, 56, {
-        font: "bold 52px " + this.font("title"), align: "center",
-        fill: "#ffb52e", stroke: "#5a1406", strokeWidth: 9, shadow: "rgba(0,0,0,.6)", shadowY: 5,
-      });
-      U.text(ctx, this.t("nextRank", { n: U.formatScore(r.nextRank ? r.nextRank.t : 0) }), 320, 82, {
-        font: "bold 13px " + this.font("display"), align: "center", fill: "#fff0c8",
-        stroke: "rgba(0,0,0,.7)", strokeWidth: 3,
-      });
-      this.panel(92, 102, 456, 272, {});
+      // Exact Sexy::LevelUpDialog layout recovered via REA/Ghidra (0x0040f660, 0x00410340,
+      // 0x0040f5a0) & video1.mkv 01:04 (l_11.png, l_13.png, l_16.png).
+      const app = this.app, ctx = app.ctx, assets = app.assets, g = app.game;
+      const r = app.levelResult || (g.result || {});
       const s = r.stats || {};
-      const cells = [
-        [this.t("score"), U.formatScore(r.score)],
-        [this.t("levelReached"), String(r.level)],
-        [this.t("longestFuse"), String(s.longest || 0)],
-        [this.t("rocketsLaunched"), String(r.launched || 0)],
-        [this.t("timeBonus"), "+" + U.formatScore(r.timeBonus || 0)],
-        [this.t("coinBonus"), "+" + U.formatScore(r.coinBonus || 0)],
-        [this.t("upgradeBonus"), "+" + (r.upgrades || 0)],
-        [this.t("rank"), this.t(r.rankKey || U.rankKey(r.score || 0))],
-      ];
-      for (let i = 0; i < cells.length; i += 2) {
-        const y = 142 + (i / 2) * 52;
-        for (let j = 0; j < 2; j++) {
-          const c = cells[i + j];
-          if (!c) continue;
-          const x = j === 0 ? 118 : 344;
-          U.text(ctx, c[0], x, y, { font: "12px " + this.font("display"), fill: "#6b4a22" });
-          U.text(ctx, String(c[1]), x, y + 20, {
-            font: "bold 17px " + this.font("display"), fill: "#2b190c",
-          });
-        }
+      const bg = assets.get("RankBackground");
+      if (U.isImgValid(bg)) U.drawImageSafe(ctx, bg, 0, 0, 640, 480);
+      else { ctx.fillStyle = "#162030"; ctx.fillRect(0, 0, 640, 480); }
+
+      // Attic window fireworks clip: CRect(0x5b, 0x3c, 0x1cf, 0xa9) = (91, 60, 372x109)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(91, 60, 372, 109);
+      ctx.clip();
+      g.fx.draw(ctx, assets);
+      const city = assets.get("city");
+      if (U.isImgValid(city)) U.drawImageSafe(ctx, city, 91, 122, city.naturalWidth || 524, city.naturalHeight || 65);
+      ctx.restore();
+
+      // Top golden banner "Well Done!" centered at y=45 (0x2d)
+      U.text(ctx, this.t("wellDone"), 320, 48, {
+        font: "bold 46px " + this.font("title"), align: "center",
+        fill: "#ffb834", stroke: "#5a1406", strokeWidth: 8, shadow: "rgba(0,0,0,.55)", shadowY: 4,
+      });
+
+      // Rank character illustration from rankstrip.png (200x6000 = 30 frames of 200x200)
+      // centered at x=(640-200)/2=220, y=90 (0x5a), sitting squarely atop the bronze urn!
+      const score = r.score != null ? r.score : (g.score || 0);
+      const rankIdx = U.clamp(U.rankIndex(score), 0, 29);
+      const strip = assets.get("rankstrip");
+      if (U.isImgValid(strip)) {
+        U.drawFrameSafe(ctx, strip, 0, rankIdx * 200, 200, 200, 220, 90, 200, 200);
       }
-      this.btn(166, 390, 308, 46, this.t("nextLevel"), "nextLevel", { style: "gold", fontSize: 18 });
+
+      // Rank title centered at (306, 355) = (0x132, 0x163) with pulsing hue shimmer (0x0040f660)
+      const rankLabel = this.t(r.rankKey || U.rankKey(score));
+      const tick = Math.floor(app.time * 100);
+      const hRaw = Math.abs(((tick * 10) % 170) - 85);
+      const rankHue = (hRaw / 255) * 360;
+      const rankFill = "hsl(" + rankHue.toFixed(1) + ", 100%, 70%)";
+      ctx.save();
+      ctx.font = "bold 24px " + this.font("display");
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "rgba(0,0,0,0.38)";
+      ctx.fillText(rankLabel, 308, 357);
+      ctx.fillStyle = "rgba(0,0,0,0.52)";
+      ctx.fillText(rankLabel, 310, 359);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(38,18,6,0.85)";
+      ctx.strokeText(rankLabel, 306, 355);
+      ctx.fillStyle = rankFill;
+      ctx.fillText(rankLabel, 306, 355);
+      ctx.restore();
+
+      // Rotating ceramic vase stats centered at x=97 (0x61), cycling every 1.50 s (0x96 ticks)
+      const slides = [
+        { top: [this.t("score")], val: U.formatScore(score), bot: this.t("vasePoints") },
+      ];
+      if (r.nextRank) {
+        slides.push({
+          top: this.t("vaseNextRank").split("\n"),
+          val: U.formatScore(r.nextRank.t),
+          bot: this.t("vasePoints") + "!",
+        });
+      }
+      if ((s.longest || 0) > 0) {
+        slides.push({
+          top: this.t("vaseLongestFuse").split("\n"),
+          val: (s.longest || 0) + " " + this.t("vaseTiles"),
+          bot: "",
+        });
+      }
+      slides.push({
+        top: [this.t("rocketsLaunched")],
+        val: String(r.launched != null ? r.launched : (s.launched || 0)),
+        bot: "",
+      });
+      if (g.modeCfg && g.modeCfg.coins) {
+        slides.push({
+          top: [this.t("coinsCollected")],
+          val: String(s.coins || 0),
+          bot: "",
+        });
+      }
+      if ((r.timeBonus || 0) > 0) {
+        slides.push({
+          top: [this.t("timeBonus")],
+          val: "+" + U.formatScore(r.timeBonus),
+          bot: this.t("vasePoints"),
+        });
+      }
+      if ((r.upgrades || 0) > 0) {
+        slides.push({
+          top: [this.t("upgradeBonus")],
+          val: "+" + r.upgrades,
+          bot: "",
+        });
+      }
+      const slideIdx = ((app.vaseSlideOffset || 0) + Math.floor(app.time / 1.5)) % slides.length;
+      const slide = slides[slideIdx];
+      const vx = 97;
+      let vy = 224;
+      ctx.save();
+      for (const line of slide.top) {
+        U.text(ctx, line, vx, vy, {
+          font: "bold 14px " + this.font("display"), align: "center", fill: "#283440",
+        });
+        vy += 18;
+      }
+      vy += 8;
+      U.text(ctx, slide.val, vx, vy, {
+        font: "bold 19px " + this.font("title"), align: "center",
+        fill: "#f8f6ee", stroke: "rgba(30,42,58,0.65)", strokeWidth: 2.5,
+      });
+      if (slide.bot) {
+        vy += 20;
+        U.text(ctx, slide.bot, vx, vy, {
+          font: "bold 14px " + this.font("display"), align: "center",
+          fill: "#f4f2e8", stroke: "rgba(30,42,58,0.55)", strokeWidth: 2,
+        });
+      }
+      ctx.restore();
+      app.buttons.push({ x: 32, y: 170, w: 138, h: 175, action: "vaseClick", cursor: "pointer" });
+
+      // Right floating dragon with aura + talking lip-sync (matching l_11.png & l_13.png)
+      this.drawDragon(ctx, assets, 412, 108, 1.0, app.time, {
+        head: "talkinghead", aura: true, talking: (app.dragonTalkUntil || 0) > app.time,
+      });
+
+      // Bottom baked parchment scroll button (RankBackground.png: x=178, y=433, w=250, h=43)
+      const bx = 178, by = 433, bw = 250, bh = 43;
+      const p = app.pointer || { x: -99, y: -99 };
+      const hover = U.hit(p.x, p.y, { x: bx, y: by, w: bw, h: bh });
+      if (hover) {
+        ctx.save();
+        ctx.fillStyle = "rgba(255,248,210,0.28)";
+        U.roundRect(ctx, bx + 12, by + 5, bw - 24, bh - 10, 4);
+        ctx.fill();
+        ctx.restore();
+      }
+      U.text(ctx, this.t("nextLevel").toUpperCase(), bx + bw / 2, by + 27, {
+        font: "bold 15px " + this.font("display"), align: "center",
+        fill: hover ? "#2e1204" : "#5c2e14",
+      });
+      app.buttons.push({ x: bx, y: by, w: bw, h: bh, action: "nextLevel", cursor: "pointer" });
     }
 
     drawGameOver() {

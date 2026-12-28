@@ -343,3 +343,87 @@ Verified frame-by-frame against a 77 s capture of the shipped original game:
 - **Opening splash (`5–7 s`)**: Uses `loadinggraphic.png` (640×480) with the measured amber-gold progress bar at `(155, 407, 329, 17)` and `"CLICK HERE TO PLAY!"` below; menu dragon glides in smoothly from the left onto `(165, 86)`.
 - **Dragon head & body alignment (`menu.png`, `fire_05..14.png`)**: `body.png` (`180×294`) and `talkinghead.png` / `headrotate2.png` (`180×175`) render at **1:1 ratio** (no stretching) with `(0, +40)` vertical offset and a soft white halo aura. During level-clear firebreathing (`59.0–62.5 s`, `0x4166b0` branch `param_1[0x29] == 1`), `body.png` renders behind `headrotate2.png`, diving fast (`3.0 px/tick` while `y < 0`) then gliding steadily (`1.33 px/tick` while `y >= 0`) with gentle horizontal sway `72 + 20 * sin(y * 0.0125)` and no backdrop dim; dense additive `explosion.png` (`2/tick`, `1.25–1.97×`) sweeps from upper-right to horizontal beneath the bold golden `"Level Up!"` banner.
 - **Rocket exhaust (`fire_01..02.png`)**: Launched rockets now trail additive 15-frame `explosion.png` fireball puffs down-left behind each rocket.
+
+## 16. Tutorial Dialog (`HintDialog`), Gameplay UI Alignment & Spark-to-Rocket Ignition (2026-12-28)
+
+Decompiled directly from `source/RocketMania.RWG` using **REA `rea-agents@7.2.0` + Ghidra 12.2** and cross-checked against `video/video1.mkv` (`16 s` and `22 s`):
+
+| Component | Address / Evidence ID | Recovered Fact | Web Port Status |
+|---|---|---|---|
+| `Board::Draw` layout | `0x41f540` (`ev_…`) | `city` `(116, 317)`, `ground` `(116, 382)`, `poleleft` `(195, 24)`, `poleright` `(492, 24)`, `GRID` `(250, 78)`, `wire` `(258, 36, 234×17)`, `10` lanterns spaced `22 px`, no outer wooden border | **Restored** (`config.js`, `board_draw.js`, `ui.js`) |
+| Left match flames | `0x41ec20` (`ev_cbe57ac8…`) + `t22_02.png` | Flames centered directly on `poleleft.png` hooks (`x=221, y=98+r*42`), no synthetic rail/bracket; additive `matchflame.png` with exact frame formula + warm radial glow | **Restored** (`board_draw.js`) |
+| `Coins Collected` HUD | `0x421b80` (`ev_5f084131…`) | Count centered at `(167, 447)` `#edf8e8`; `"Coins Collected"` at `(129, 468)` `#d9e4d4` | **Restored** (`ui.js`) |
+| `Sexy::HintDialog` ctor & trigger | `0x408f60` (`ev_d67a3856…`), `0x42d670` (`ev_e5d15663…`) | Checks global/per-mode skip flags (`this+0x549`, `this+0x54a+mode`); `"Click Here To Play"` button, `"Don't show / this again"` checkbox | **Restored** (`storage.js`, `ui.js`, `main.js`) |
+| `HintDialog::Draw` & cards | `0x40aef0` (`ev_3617877b…`), `0x409b30` (`ev_58174f66…`), `0x409b60`, `0x409ef0`, `0x40a890`, `0x40acc0`, `0x40a3c0`, `0x40a0e0`, `0x40a210` | **Classic (3 cards)** inside `CRect(30,100,560,280)`: `help1`, `help3`, `help2`. **Arcade (4 cards)** inside `CRect(24,110,572,260)`: `help1`, `help5`, `help8`, `help0`. **Strategy (4 cards)**: `help1`, `help4`, `help6`, `help7`. Each card fades in over `1.0 s` (`100` ticks) staggered by `1.0 s`; animated rotating corner tile inside `help1` cutout `(43,41,42,42)`, sliding tile on `help5`, danger flash on `help0`, blue `torch` row 2 on `help7`. | **Restored** (all 6 languages `en/zh-CN/ja/fr/de/es`) |
+| First-move hint bubble | `t16_03.png` | `hintbubble.png` has English baked in; web port draws matching localized parchment speech bubble + floating dragon + `hintonpiece.png` + rotating arrow over a 1-click winning tile | **Restored** (`ui.js`, `main.js`) |
+| Spark-to-rocket launch | `board.js` / `board_burn.js` / `fx.js` | Connected rockets remain mounted (`idle`) until the traveling spark reaches `c === cols - 1` and its east overshoot spark arrives on the rocket fuse; `rocket01..10.png` now fly without double `-0.65` rotation from exact clip position | **Fixed** |
+| Level-clear cinematic (`00:59–01:02`) | `0x425940` (`ev_e743…`), `0x426f40` (`ev_c143…`), `0x4163a0` (`ev_4766…`), `0x416470` (`ev_da0c…`), `0x4166b0` (`ev_c5f5…`), `0x4172f0` preset `0`, `0x427d00` preset `0xb` (`ev_cd20…`), `0x428de0` (`ev_b95d…`) | Confirmed `glideMode = 1`, `tick 40` cue, `tick 100` dragon start `(200,-200) → (70,310)` with `emitRate = 2/tick`, `emitLeft = 300`, mouth `(headX+145, headY+95)`, `speed = 2.5±1.0`, `life = 100±20`; every cleared tile triggers emitter preset `0xb` (multicolored star sparkles, `speed ≤ 5.5`, `drag = 0.90`, `life = 50..120` ticks) | **Restored** (`main.js`, `ui.js`) |
+
+## 17. LoadingScreen (`00:05–00:07`), Continue/Difficulty Dialogs (`00:11–00:13`) & Yellow Pipe Color (`00:23`) (2026-12-28)
+
+Decompiled from `source/RocketMania.RWG` via **REA `rea-agents@7.2.0` + Ghidra 12.2** and verified against `video/video1.mkv`:
+
+| Component | Address / Evidence ID | Recovered Fact | Web Port Status |
+|---|---|---|---|
+| `Sexy::LoadingScreen` | `0x4104b0` (`ev_c83f…`), `0x410bb0` (`ev_d7b8…`), `0x4111b0` (`ev_b7de…`) | `loadinggraphic.png` bg; stepped amber-gold progress bar (`155, 407, 329×17`) with **16-px cosine-feathered leading edge** (`alpha = cos(i * 0.0981746875)`); `"CLICK HERE TO PLAY!"` centered at `y = 438` (`h = 26`), normal `#b40000`, hover `#eb7d05`; waits for user click | **Restored** (`ui.js`, `main.js`, `?atb_ui=loading`) |
+| `Sexy::ContinueDialog` | `0x402630` (`ev_7a37…`), `0x402ba0` (`ev_0616…`), `0x402b20` (`ev_17a3…`), `0x403380` (`ev_457f…`) | Left-side `dialog.png` `(4, 26, 314×424)` with floating dragon overlapping right edge; `"CONTINUE?"`, 4 body lines, `NEW GAME` (`h-150`) → `DifficultyDialog`, `CONTINUE SAVED GAME` (`h-90`) → resumes saved board; footer `( Level %d, Score %d, Difficulty %s )` (Strategy omits Level) | **Restored** (`storage.js`, `ui.js`, `main.js`, `?atb_ui=continue`) |
+| `Sexy::DifficultyDialog` | `0x404380` (`ev_4a12…`), `0x404b20` (`ev_d25a…`), `0x404a70` (`ev_2014…`), `0x404d10` (`ev_8229…`) | Left-side `dialog.png` `(4, 26, 314×424)` + dragon floating beside right edge; `"DIFFICULTY"`, `EASY` (`h-300`), `MEDIUM` (`h-240`), `HARD` (`h-180`), `CANCEL` (`h-85`) | **Restored** (`ui.js`, `?atb_ui=difficulty`) |
+| Left-connected yellow pipe | `0x42bdb0` (`ev_e506…`), `0x41e770` (`ev_781e…`) + `t23.png` | HSV hue table: `+0x5f8` blue (orig), **`+0x5fc` = `45.75°` (`0x4046e000`, `pipes_gold.png` `RGB(188,159,54)` / video `t23.png` `RGB(186,160,71)` = `H 46.4°`)**, `+0x600` = `28.75°` (orange), `+0x604` = `0.25°` (red), `+0x608` = `337.25°` (crimson), `+0x60c` = `100.0°` (green), `+0x610` = `-1.0` (white) | **Restored** (`board_draw.js`: `flow === 1` → `pipes_gold`) |
+| Multi-rocket crowd "Ooh!" & Applause (`00:27–00:32`) | `0x425490` (`ev_e87c…`), sound table `0x4e6c48` | `n === 1`: silent (`-1`). `n >= 2`: **middle rocket apex (`idx === floor(n/2)`)** plays random `"Ooh!"` — `n=2,3`: `[0x10, 0x0f, 0x0c, 0x0d]` (`ooh11/08b/04c/05`); `n>=4`: `[0x0e, 0x0f, 0x0c, 0x0e]` (`ooh07b/08b/04c/07b`). Tiered applause: `0x1a + min(3, floor(n/2))` (`crowd1` / `crowd2` / `crowd3`) | **Restored** (`config.js`, `board.js`, `board_burn.js`) |
+
+## 18. Post-Connection Flash & Burn Color Correction (`00:27–00:30`, 2026-12-28)
+
+Cross-checking `video/video1.mkv` (`26.5–30.5 s`, frames `v1_flash/f_05.png`–`f_08.png`) against **REA `rea-agents@7.2.0` + Ghidra 12.2** decompilation corrects the earlier §13 assumption that slot `+0x5f8` was blue:
+
+| Function | Evidence ID | Recovered Behavior |
+|---|---|---|
+| `0x00425410` | `ev_eedb2d5e230c123ba482d9c9afa261024cab3173dadab7951316953618891f19` | Sets `board+0x2e8 = 1`, `board+0x2f0 = groupId`, `board+0x2ec = 0x42` (`66` ticks = `0.66 s`), and moves every connected tile (`tile+0x74 == groupId`) from state `1` to state `4`. |
+| `0x0041e770` | `ev_781ecb2ad9b8785671ef8772368b78bc2df2fd0f6b32093b7b454f695355330f` | When `tile+100 == 4` and `board+0x2ec >= 0` (`f_05` → `f_06`): draws **`+0x610` (`pipes_white`)** as opaque base, enables `SetColorizeImages(true)` (`0x443183`) with `Color(255,255,255,alpha)` (`0x44315f`, normal alpha blend), and draws **`+0x5f8` (`pipes_orange` in the shipped game — NO blue path!)** fading in linearly `k = 1 - igniteTimer / 0.66`. When `board+0x2ec < 0` (`f_07` → `f_08`): unburnt tiles (`tile+0x60 == 0`) render solid **`pipes_orange`**, while burnt tiles (`tile+0x60 != 0`) render **`pipes_green` (`+0x60c`)**. Non-connected match-side tiles stay `pipes_gold` (`+0x5fc`), rocket-side stay `pipes_red` (`+0x608`), unconnected stay `pipes_white`. |
+| `0x0041e690` | `ev_bb4a5e31ffcbb393e21fd4fb385f6fd22863643a49bc1ff2a1eb8c3e2c6e6d14` | Draws additive (`SetDrawMode(1)`, `0x443175`) pipe overlay sprites (`+0xac` / `+0xb0`) for special state `tile+0x50 == 1` or blinking every `50/100` ticks when `tile+0x50 == 0 && param_3 == 2`. |
+| `0x00425b50` | `ev_6132b111076161f6db0813c0bccd9c6cfa927cdbc1d019d195b32086225d9835` | At end of the `0.66 s` grace window, spawns sparks (`0x425ca0`) at every col-0 west-open connected tile and plays sound `0x18` (`fuse_burning_01d_short`). |
+| `0x00425ca0` | `ev_fdd6e1995b9376e147da1b49786571cfbcd858a883c5446c3dde711844354b4d` | Marks destination tile `tile+0x60 = 1` (`burnt = true`) immediately on spark spawn, flipping it from `pipes_orange` to `pipes_green` as the flame passes. |
+
+- **Web Port Status**: **Restored** in [`board_draw.js`](../web/src/board_draw.js) (`drawPipeAt` now accepts `skipShadow` and preserves `ctx.globalAlpha` so the white→orange cross-fade isn't clobbered; `drawTile` cross-fades `pipes_white` → `pipes_orange` with normal alpha over `0.66 s`, then shows `pipes_orange` unburnt / `pipes_green` burnt; `drawVectorPipe` maps `pipes_orange` to `#ff9a2e`).
+
+## 19. Multi-Rocket Bonus Coin Drop & Connect-to-Settle (`00:42–00:45`) + Left-Side Fuse Score Counter (`f_07`–`f_09`) (2026-12-28)
+
+Decompiled from `source/RocketMania.RWG` via **REA `rea-agents@7.2.0` + Ghidra 12.2** and verified against `video/video1.mkv` (`v1_coins/c_03, c_06, c_12, c_14, c_15, c_16.png` and `v1_flash/f_07, f_08, f_09.png`):
+
+| Feature | Address / Evidence ID | Recovered Behavior |
+|---|---|---|
+| Bonus coin / match formula | `0x0042aa40` (`ev_2e23407c…`) | At end of burn (`0x00425490` → `0x00425732`): **Classic/Arcade** `n >= 2` adds `(n-1)*n` scaled by `(1 + min(50, lvl0)*0.02)` (Arcade `×1.5`) into `pendingCoins`; **Strategy** `n >= 3` adds `n - 2` bonus matchsticks. |
+| Greedy denom split & drop dispatch | `0x00428d10` (`ev_bf84acd9…`) | Decomposes `pendingCoins` into `[10, 5, 2, 1]` and calls `0x00423d10` per coin (or `0x00423e20` per Strategy matchstick). |
+| Upper-half tile placement | `0x00423d10` (`ev_17db7993…`), `0x00423e20` (`ev_ce9c8d06…`) | Picks `col = rand()%cols`, `row = rand()%floor(rows/2)` (upper half `0..3`), scans for an existing non-burning tile with no item, attaches coin entity (`type=6`) or match (`type=10`), and plays SFX `0x19`. **Does NOT credit `coinBox` yet!** |
+| Spark pickup & jar flight | `0x00423270` case `6` (`ev_a9d8eaeb…`), `0x00423120` (`ev_c6c685c1…`), `0x00423200` (`ev_63a65e5f…`), `0x00424730` subtype `7` (`ev_f1ad08aa…`) | When a spark hits a coin tile, detaches the coin (subtype `7`) and flies linearly to the **`Coins Collected` jar `(0x87, 0x1a4)` = `(135, 420)`** at `0.02`/tick (`0.50 s` @ 100 Hz). Credits `coinBox` (`+1/+2/+5/+10`) and plays chime (`ching_01`/`02`/`05`; `10` plays both `02`+`05`) **only on arrival** (`c_14`→`c_15`→`c_16`: `0`→`3`). |
+| Left-side rolling fuse counter | `0x00429050` (`ev_8bb3c646…`), `0x00429060` (`ev_318fc12e…`), `0x00429080` (`ev_6a5f4d2f…`), `0x00425a60` (`ev_83771422…`), `0x004290b0` (`ev_5bd1f148…`), `0x00429230` (`ev_f1f5df65…`) | `fuseRow` = middle lit col-0 match row (`0x429060`); `fuseCount` increments `+1` per spark-lit tile (`0x429050`). Draws `floor(count * 5 * diffMult)` at `x = colToX(-1) - 30 = 178`, `y = rowToY(row) + 28 = 106 + row*42`, colored via `HSLToRGB(min(255, count*5), 255, 128)` (`5` red-orange → `60` yellow-green → `85` bright green). After burn finishes, spawns subtype `9` fading linearly over **`255` ticks (`2.55 s`)**. |
+
+- **Web Port Status**: **Restored** in [`board.js`](../web/src/board.js), [`board_burn.js`](../web/src/board_burn.js), and [`board_draw.js`](../web/src/board_draw.js).
+
+## 20. Final Clear No-Refill, Transparent Tile Bed & `LevelUpDialog` (`00:59–01:04`, 2026-12-28)
+
+Verified against `video/video1.mkv` (`v1_lvlup/l_02.png`, `l_07.png`, `l_11.png`, `l_13.png`, `l_16.png`) and decompiled from `source/RocketMania.RWG` via **REA `rea-agents@7.2.0` + Ghidra 12.2**:
+
+| Component | Address / Evidence ID | Recovered Behavior | Web Port Status |
+|---|---|---|---|
+| Final clear no-refill | `l_02.png` + `board.js` `finishBurn()` | The launch that reaches `launchedThisLevel >= target` compacts existing tiles **without** refilling new tiles or dropping bonus coins/matches. Also removed duplicate Strategy match drop from `game.js`. | **Fixed** (`board.js`, `game.js`) |
+| Empty cell transparent bed | `l_02.png`, `l_07.png`, `c_14.png` | `tile2.png` is drawn **only** where `grid[r][c]` is occupied (no solid `#153527` background fill behind empty cells), so dragon fire-swept rows & final-clear holes expose the night sky, stars, and city silhouette. | **Fixed** (`board_draw.js`) |
+| `Sexy::LevelUpDialog::Draw` & `Update` | `0x0040f660` (`ev_54643c07…`), `0x00410340` (`ev_a8c38ebd…`), `0x0040f5a0` (`ev_eea1dfec…`), `0x0040c9c0`..`0x0040ce00` | Fullscreen `RankBackground.png` (`640×480`); attic window firework clip `(91, 60, 372×109)` with `city.png` at `(91, 122)`; `"Well Done!"` centered at `y=45`; `rankstrip.png` (`200×6000`, 30 frames `200×200`) at `(220, 90)` atop the bronze urn; pulsing HSL rank title at `(306, 355)` with 2-layer shadow; left ceramic vase rotating stats centered at `x=97` (`0x61`) cycling every `1.50 s` (`150` ticks, clickable to advance); floating dragon on the right with lip-sync; bottom baked scroll button `(178, 433, 250×43)` for `"START THE NEXT LEVEL"`. | **Restored** (`ui.js`, `main.js`, `i18n.js` 6-language sync) |
+
+## 21. Level-2 Coin Upgrade Hint (`01:07–01:09`) & `"Get Ready!"` Cue (`01:10–01:11`) (2026-12-28)
+
+Verified against `video/video1.mkv` (`v1_coin_hint/h_02, h_04, h_06.png` and `v1_getready/g_02, g_04.png`) and decompiled from `source/RocketMania.RWG` via **REA `rea-agents@7.2.0` + Ghidra 12.2**:
+
+| Feature | Address / Evidence ID | Recovered Behavior | Web Port Status |
+|---|---|---|---|
+| Coin upgrade `HintDialog` (case `6`) | `0x0042d670` (`ev_80acecdc…`), `0x00408f60` (`ev_b978145b…`), `0x0040aef0` (`ev_a75bf00d…`) | Compact single-topic dialog (`dialog.png`, `(52, 78, 536×262)`) checking global skip (`app+0x549`) and per-topic skip (`app+0x54a + 6`). Displays `"Collect coins to upgrade rockets!"`, fading `coingold.png` (`5`), `"Coins drop when you launch many rockets at once."`, `"Five coins will upgrade one rocket."`, `"Click Here To Play"`, and `"Don't show this again"`. Also catalogs cases `3/4/5/7` (Gem, Bomb, Clock, Bonus Matches). | **Restored** (`storage.js`, `i18n.js` 6-language, `ui.js`, `main.js`, `?atb_ui=coinhint`) |
+| `"Get Ready!"` voice & banner | `0x0041f540` (`s_Get_Ready__004e6640`), `get_ready_02.ogg` (`1.07 s`) | Plays `voiceGetReady` (now preloaded in `audio.js` `CORE`) with peeking dragon lip-sync and bold golden `"Get Ready!"` banner (`1.5 s`) when entering Level 2+ or dismissing the coin upgrade hint. | **Restored** (`audio.js`, `ui.js`, `main.js`) |
+
+## 22. Sidebar Peeking Dragon Sway Alignment (`00:35–00:37`, 2026-12-28)
+
+Verified against `video/video1.mkv` (`v1_dragon/strip.png`) and decompiled from `source/RocketMania.RWG` via **REA `rea-agents@7.2.0` + Ghidra 12.2**:
+
+- **`Sexy::TalkingHead::Update` (`0x004166b0`, `ev_c5f5bc56…`)** & **`Draw` (`0x00416b10`, `ev_ea77f550…`)**:
+  - Idle sway uses `sin((tick + 0x1bb) * 0.02)` horizontally (`2.0 rad/s`) and `sin(tick * 0.027777777777777776)` vertically (`1/36 rad/tick`).
+  - Default resting mouth frame is **`4`** (closed smile); mouth frames only cycle while a voice line is actively playing.
+  - During gameplay the dragon stays permanently emerged (`outofhole06.png`) and never retracts/disappears back into the hole.
+- **Web Port Status**: **Restored** in [`ui.js`](../web/src/ui.js) (`sidebarDragonFrame` returns `5`, `sidebarDragonOut` returns `1`, `drawSidebarDragon` applies the exact sway frequencies + subtle tilt and keeps frame `4` when silent).

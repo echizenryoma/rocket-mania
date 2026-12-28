@@ -59,6 +59,10 @@
       this.rockets = [];
       this.items = [];
       this.coinPops = [];
+      this.coinFlights = [];
+      this.fuseRow = -1;
+      this.fuseCount = 0;
+      this.fusePopups = [];
       this.drag = null;
       this.hover = null;
       this.time = 0;
@@ -93,6 +97,10 @@
         this.rockets.push({ row: r, level: 1, state: "idle", timer: 0 });
       }
       this.coinPops = [];
+      this.coinFlights = [];
+      this.fuseRow = -1;
+      this.fuseCount = 0;
+      this.fusePopups = [];
       this.drag = null;
       this.phase = "idle";
       this.burn = null;
@@ -637,6 +645,8 @@
       if (this.game.state !== "playing") return;
       this.updateFalls(dt);
       this.updateCoinPops(dt);
+      this.updateCoinFlights(dt);
+      this.updateFusePopups(dt);
       for (let r = 0; r < this.rockets.length; r++) {
         const rk = this.rockets[r];
         if (rk.state === "launching") {
@@ -684,12 +694,24 @@
       for (let r = 0; r < this.rows; r++) {
         for (let c = 0; c < this.cols; c++) {
           const t = this.grid[r][c];
-          if (!t || t.fallOffset <= 0) continue;
-          t.fallT += dt;
-          const k = Math.min(1, t.fallT / Math.max(0.01, t.fallDur));
-          const start = t.fallStart || t.fallOffset;
-          t.fallOffset = Math.max(0, start * (1 - U.easeOutCubic(k)));
-          if (k >= 1) t.fallOffset = 0;
+          if (!t) continue;
+          if (t.fallOffset > 0) {
+            t.fallT += dt;
+            const k = Math.min(1, t.fallT / Math.max(0.01, t.fallDur));
+            const start = t.fallStart || t.fallOffset;
+            t.fallOffset = Math.max(0, start * (1 - U.easeOutCubic(k)));
+            if (k >= 1) t.fallOffset = 0;
+          }
+          if (t.item && t.item.dropOffset > 0) {
+            t.item.dropT = (t.item.dropT || 0) + dt;
+            if (t.item.dropT >= 0) {
+              const k = Math.min(1, t.item.dropT / Math.max(0.01, t.item.dropDur || 0.5));
+              const start = t.item.dropStart || t.item.dropOffset;
+              // Smooth accelerated drop onto the tile (video1.mkv c_03 -> c_06)
+              t.item.dropOffset = Math.max(0, start * (1 - k * k));
+              if (k >= 1) t.item.dropOffset = 0;
+            }
+          }
         }
       }
     }
@@ -704,6 +726,46 @@
         c.vy += 60 * dt;
         c.rot += c.spin * dt;
         if (c.t >= c.dur) this.coinPops.splice(i, 1);
+      }
+    }
+
+    updateCoinFlights(dt) {
+      // Exact coin collection flight (RocketMania.RWG 0x423270 case 6 & 0x424730 subtype 7):
+      // flies linearly to Coins Collected jar (135, 420) at 0.02/tick (0.50 s),
+      // banking into coinBox and playing denomination SFX ONLY on arrival!
+      if (!this.coinFlights || !this.coinFlights.length) return;
+      const stepDt = Math.min(dt, 0.05);
+      for (let i = this.coinFlights.length - 1; i >= 0; i--) {
+        const f = this.coinFlights[i];
+        f.progress += f.rate * stepDt;
+        const p = Math.min(1, f.progress);
+        f.x = f.sx + (f.tx - f.sx) * p;
+        f.y = f.sy + (f.ty - f.sy) * p - Math.sin(p * Math.PI) * 26;
+        if (f.progress < 1) continue;
+        this.coinFlights.splice(i, 1);
+        const v = f.value || 1;
+        if (v >= 10) {
+          this.game.sfx("coin2", { volume: 0.65 });
+          this.game.sfx("coin5", { volume: 0.65 });
+        } else if (v >= 5) {
+          this.game.sfx("coin5", { volume: 0.65 });
+        } else if (v >= 2) {
+          this.game.sfx("coin2", { volume: 0.65 });
+        } else {
+          this.game.sfx("coin1", { volume: 0.65 });
+        }
+        this.game.addCoins(v);
+      }
+    }
+
+    updateFusePopups(dt) {
+      // Exact fade duration from RocketMania.RWG 0x424730 & draw_entity_over.c case 9:
+      // 255 ticks @ 100 Hz = 2.55 s linear fade.
+      if (!this.fusePopups || !this.fusePopups.length) return;
+      for (let i = this.fusePopups.length - 1; i >= 0; i--) {
+        const p = this.fusePopups[i];
+        p.age += dt;
+        if (p.age >= p.dur) this.fusePopups.splice(i, 1);
       }
     }
 
@@ -884,29 +946,22 @@
       const addPts = (base) => Math.trunc(base * diff) * coinMult;
       const fuseBase = burnSet.size * 5;
       let rocketBase = 0;
+      // Keep connected rockets mounted ("idle") until the traveling spark actually
+      // reaches the rocket fuse at the right edge (c === cols - 1 -> overshoot spark).
+      const pendingRockets = new Map();
       for (const rk of launched) {
         const lvl = Math.min(10, rk.level || 1);
         // 0x425ed1: Strategy rockets are always worth 100 base points (ignores tier).
         rocketBase += this.game.mode === "strategy" ? 100 : 100 * lvl;
-        rk.state = "launching";
-        rk.timer = 1.15;
-        const sprite = this.game.assets.get("rocket" + (lvl < 10 ? ("0" + lvl).slice(-2) : "10"));
-        const x = C.ROCKET_X + 52;
-        const y = C.GRID.y + rk.row * this.tile + 10;
-        this.game.fx.launchRocket(x, y, 76, sprite, -1.15, () => {
-          this.game.fx.firework(C.ROCKET_X + 70 + U.rand(-20, 20), U.rand(80, 190), 1.1, Math.random() < 0.5);
-          this.game.sfx("firework" + U.randInt(1, 6), { volume: 0.6, rate: U.rand(0.9, 1.1) });
-          this.game.sfx("crowd" + U.randInt(1, 3), { volume: 0.35 });
-        });
-        this.game.sfx("launch", { volume: 0.7, rate: U.rand(0.92, 1.08) });
-        this.game.fx.floating(C.ROCKET_X + 52, y + 20, "x" + (this.game.mode === "strategy" ? 1 : lvl), "#ffd24a", 15, 0.1);
+        pendingRockets.set(rk.row, rk);
       }
       const multiBase = C.MULTI_BONUS[n] || 0;
       // 0x4254b2: 2000 first combo, 4000 back-to-back combo.
       const comboBase = this.combo > 1 ? (isBackToBackCombo ? 4000 : 2000) : 0;
       const gained = addPts(fuseBase) + addPts(rocketBase) + addPts(comboBase) + addPts(multiBase) + addPts(gemPoints);
       this.game.addScore(gained);
-      this.game.addCoins(coinItems.reduce((a, b) => a + b.value, 0));
+      // Note: Coins are NOT banked immediately at launch — they fly to the Coins Collected
+      // jar (135, 420) when the traveling spark reaches each coin tile (0x423270 case 6).
       if (freeze) this.game.addFreeze(freeze);
       if (matchGain) this.game.addMatches(matchGain);
       this.game.onLaunch({
@@ -922,11 +977,12 @@
       this.levelStats.score += gained;
       this.lastLaunchAt = this.time;
 
-      for (const rk of launched) this.torchFlash[rk.row] = 1.2;
-
       if (n >= 2) {
-        this.game.sfx("crowd" + U.randInt(1, 3), { volume: 0.45 });
-        if (this.game.modeCfg.coins) this.awardBonusCoins(n);
+        // Exact RocketMania.RWG 0x425490 tiered applause (0x1a + floor(n/2), clamped to 0x1d):
+        // n=2..3 -> crowd1 (0x1b), n=4..5 -> crowd2 (0x1c), n>=6 -> crowd3 (0x1d).
+        const appTier = Math.min(3, Math.floor(n / 2));
+        this.game.sfx("crowd" + appTier, { volume: 0.45 });
+        // Bonus coins / matches drop onto upper-half tiles at finishBurn() (0x425490 -> 0x42aa40 -> 0x428d10).
       }
       if (n >= 5) {
         this.game.fx.floating(C.W / 2, 150, RM.I18N.t("multiLaunch", { n }), "#ffd24a", 26, 0.2);
@@ -936,28 +992,35 @@
         this.game.fx.floating(C.W / 2, 200, RM.I18N.t("combo", { n: this.combo }), "#7ef0b0", 22, 0.1);
       }
 
+      // Track exact rocket count and launch order for 0x425490 middle-rocket "Ooh!" crowd SFX
+      const rocketOrders = new Map();
+      launched.forEach((rk, idx) => rocketOrders.set(rk.row, idx));
       this.burn = {
         set: burnSet, t: 0, dur: maxDelay + 0.18, done: false,
-        destroyed, pendingBombs, launched: n,
+        destroyed, pendingBombs, pendingRockets, rocketOrders, launched: n,
       };
-      // RocketMania.RWG 0x425b50: spawn live traveling sparks from every lit left-edge pipe.
+      // RocketMania.RWG 0x425b50 & 0x429060: reset running fuse counter BEFORE initial sparks
+      // so every burnt tile increments the left-side score readout (1->5, 2->10, 12->60, ...).
+      this.fuseCount = 0;
       this.sparks = [];
-      let spawnedAny = false;
+      const litRows = [];
       for (let r = 0; r < this.rows; r++) {
         const t = this.grid[r][0];
         if (t && burnSet.has("0," + r) && (this.maskOf(t) & 8)) {
           this.spawnSpark(r, -1, r, 0, false);
-          spawnedAny = true;
+          litRows.push(r);
         }
       }
-      if (!spawnedAny) {
+      if (!litRows.length) {
         // Fallback if a custom test board has no col-0 west opening.
         for (const k of burnSet) {
           const [c, r] = k.split(",").map(Number);
           this.spawnSpark(r, c - 1, r, c, false);
+          litRows.push(r);
           break;
         }
       }
+      this.fuseRow = litRows.length ? litRows[Math.floor(litRows.length / 2)] : -1;
       this.game.sfx("fuse", { volume: 0.55 });
       this.phase = "burning";
     }
@@ -995,6 +1058,19 @@
     finishBurn() {
       const b = this.burn;
       if (!b) return;
+      const pendingN = b.launched || 0;
+      // Safety net: launch any connected rocket not already triggered by a spark.
+      if (b.pendingRockets && b.pendingRockets.size && this.igniteRocketRow) {
+        for (const row of Array.from(b.pendingRockets.keys())) {
+          this.igniteRocketRow(row);
+        }
+      }
+      // Exact RocketMania.RWG 0x429080 -> 0x425a60: freeze final left-side fuse score
+      // as a 2.55 s fading popup (subtype 9) beside the middle lit match row.
+      if (this.fuseRow >= 0 && this.fuseCount > 0) {
+        this.fusePopups.push({ row: this.fuseRow, count: this.fuseCount, age: 0, dur: 2.55 });
+      }
+      this.fuseRow = -1;
       for (const k of b.set) {
         const [c, r] = k.split(",").map(Number);
         const t = this.grid[r][c];
@@ -1005,7 +1081,17 @@
       }
       this.burn = null;
       this.sparks = [];
-      this.applyGravity(this.game.mode !== "arcade");
+      const isFinalClear = this.game.mode !== "strategy" && this.game.launchedThisLevel >= this.game.target;
+      // Final level-clearing burn does NOT refill empty pipe tiles (video1.mkv l_02.png).
+      this.applyGravity(this.game.mode !== "arcade" && !isFinalClear);
+      // Exact RocketMania.RWG 0x425490 -> 0x42aa40 -> 0x428d10:
+      // multi-rocket bonus coins (Classic/Arcade, n >= 2) or matchsticks (Strategy, n >= 3)
+      // drop onto upper-half board tiles AFTER gravity and are NOT immediately banked!
+      if (!isFinalClear && pendingN >= 2 && this.game.modeCfg.coins) {
+        this.awardBonusCoins(pendingN);
+      } else if (!isFinalClear && pendingN >= 3 && this.game.mode === "strategy") {
+        this.awardBonusMatches(pendingN);
+      }
       this.computeFlow();
       this.phase = "settling";
       this.settleTimer = 0.62;
@@ -1074,38 +1160,84 @@
       }
     }
 
+    pickBonusTile() {
+      // Exact RocketMania.RWG 0x423d10 / 0x423e20 tile picker:
+      // starts in upper half of board: col = rand()%cols, row = rand()%floor(rows/2).
+      const halfRows = Math.max(1, Math.floor(this.rows / 2));
+      const col = U.randInt(0, this.cols - 1);
+      const row = U.randInt(0, halfRows - 1);
+      for (let dc = 0; dc < this.cols; dc++) {
+        for (let dr = 0; dr < this.rows; dr++) {
+          const r = (row + dr) % this.rows;
+          const c = (col + dc) % this.cols;
+          const t = this.grid[r][c];
+          if (t && !t.burnt && !t.item) {
+            return { c, r, tile: t };
+          }
+        }
+      }
+      return null;
+    }
+
     awardBonusCoins(n) {
-      // Exact multi-launch bonus coin formula from RocketMania.RWG 0x42aa40 & 0x428d10:
+      // Exact multi-launch bonus coin logic from RocketMania.RWG 0x42aa40, 0x428d10 & 0x423d10:
       // raw = n>1 ? (n-1)*n : (n-1); scaled by (1 + min(50, lvl0)*0.02); Arcade * 1.5;
-      // greedily decomposed into 10/5/2/1 coin denominations.
+      // greedily decomposed into 10/5/2/1 and DROPPED onto upper-half board tiles!
+      // Coins are NOT banked until the player connects a lit fuse through them (video1.mkv 00:42-00:45).
       const lvl0 = Math.max(0, (this.game.level || 1) - 1);
       const raw = n > 1 ? (n - 1) * n : (n - 1);
       const lvlMult = 1.0 + Math.min(50, lvl0) * 0.02;
       let total = Math.floor(raw * lvlMult);
       if (this.game.mode === "arcade") total = Math.floor(total * 1.5);
-      if (total <= 0) return;
+      if (total <= 0) return 0;
       let rem = total;
       const denoms = [10, 5, 2, 1];
-      let idx = 0;
-      let best = 1;
+      let dropped = 0;
       for (const v of denoms) {
         while (rem >= v) {
           rem -= v;
-          if (v > best) best = v;
-          this.coinPops.push({
-            x: C.GRID.x + U.rand(28, this.cols * this.tile - 28),
-            y: C.GRID.y + U.rand(30, this.rows * this.tile - 60),
-            vx: U.rand(-26, 26), vy: U.rand(-130, -70),
-            t: -idx * 0.055, dur: 0.95, value: v,
-            rot: U.rand(0, 6.28), spin: U.rand(-6, 6),
-          });
-          idx++;
+          const spot = this.pickBonusTile();
+          if (!spot) break;
+          const dropDist = (spot.r + 1.6) * this.tile;
+          spot.tile.item = {
+            kind: "coin" + v,
+            value: v,
+            dropOffset: dropDist,
+            dropStart: dropDist,
+            dropT: -dropped * 0.08,
+            dropDur: 0.42 + spot.r * 0.08,
+          };
+          dropped++;
         }
       }
-      this.game.addCoins(total);
-      this.game.fx.floating(C.GRID.x + this.cols * this.tile - 24, C.GRID.y + 26,
-        "+" + total, "#ffe27a", 16, 0.05);
-      this.game.sfx(best >= 5 ? "coin5" : best >= 2 ? "coin2" : "coin1", { volume: 0.6 });
+      if (dropped > 0) {
+        this.game.sfx("ting", { volume: 0.55 });
+      }
+      return total;
+    }
+
+    awardBonusMatches(n) {
+      // Exact Strategy bonus matchstick drop (RocketMania.RWG 0x42aa40 & 0x423e20):
+      // n >= 3 drops (n - 2) extra matchsticks onto upper-half board tiles.
+      const count = n - 2;
+      if (count <= 0) return 0;
+      let dropped = 0;
+      for (let i = 0; i < count; i++) {
+        const spot = this.pickBonusTile();
+        if (!spot) break;
+        const dropDist = (spot.r + 1.6) * this.tile;
+        spot.tile.item = {
+          kind: "match",
+          fizzle: 3,
+          dropOffset: dropDist,
+          dropStart: dropDist,
+          dropT: -dropped * 0.08,
+          dropDur: 0.42 + spot.r * 0.08,
+        };
+        dropped++;
+      }
+      if (dropped > 0) this.game.sfx("ting", { volume: 0.55 });
+      return dropped;
     }
 
 

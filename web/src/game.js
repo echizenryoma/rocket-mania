@@ -271,10 +271,8 @@
           // Age existing bonus matches once per non-combo launch before dropping new ones.
           if (this.board) this.board.fizzleMatches();
         }
-        // RocketMania.RWG 0x42aa40: Strategy spawns (rockets - 2) bonus matches in top half.
-        if (res.rockets >= 3 && this.board) {
-          this.dropBonusMatches(res.rockets - 2);
-        }
+        // Note: Strategy bonus matches (n >= 3 -> n - 2) drop at finishBurn() via
+        // board.awardBonusMatches() (0x425490 -> 0x42aa40 -> 0x428d10 -> 0x423e20).
       }
       if (this.mode === "arcade") {
         this.sfx("crowd" + U.randInt(1, 3), { volume: 0.35 });

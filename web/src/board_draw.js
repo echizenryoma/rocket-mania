@@ -15,23 +15,14 @@
       const ox = C.GRID.x, oy = C.GRID.y, ts = this.tile;
       const boardW = this.cols * ts, boardH = this.rows * ts;
 
-      // Wooden frame + board bed
+      // Board bed sits directly between poleleft.png and poleright.png (video1.mkv t22_02.png).
+      // Draw green tile2 ONLY for occupied cells so cleared tiles (final clear l_02.png,
+      // dragon fire sweep l_07.png, and active burns c_14.png) expose the night sky behind them!
       ctx.save();
-      ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
-      const fg = ctx.createLinearGradient(ox - 8, oy - 8, ox + boardW + 8, oy + boardH + 8);
-      fg.addColorStop(0, "#6d2f24"); fg.addColorStop(0.5, "#3e1a14"); fg.addColorStop(1, "#7a3a26");
-      ctx.fillStyle = fg;
-      U.roundRect(ctx, ox - 8, oy - 8, boardW + 16, boardH + 16, 8);
-      ctx.fill();
-      ctx.restore();
-
-      ctx.save();
-      ctx.fillStyle = "#153527";
-      U.roundRect(ctx, ox, oy, boardW, boardH, 3);
-      ctx.fill();
       const tileImg = assets.get("tile2");
       for (let r = 0; r < this.rows; r++) {
         for (let c = 0; c < this.cols; c++) {
+          if (!this.grid[r][c]) continue;
           const x = ox + c * ts, y = oy + r * ts;
           if (U.isImgValid(tileImg)) {
             U.drawImageSafe(ctx, tileImg, x, y, ts, ts);
@@ -39,10 +30,6 @@
             const g = ctx.createLinearGradient(x, y, x + ts, y + ts);
             g.addColorStop(0, "#2f6b4f"); g.addColorStop(1, "#1d4a37");
             ctx.fillStyle = g; ctx.fillRect(x, y, ts, ts);
-          }
-          if (!this.grid[r][c]) {
-            ctx.fillStyle = "rgba(4,18,12,.42)";
-            ctx.fillRect(x + 1, y + 1, ts - 2, ts - 2);
           }
           ctx.strokeStyle = "rgba(0,0,0,.16)";
           ctx.lineWidth = 1;
@@ -134,19 +121,84 @@
 
       this.drawTorches(ctx, assets);
       this.drawRockets(ctx, assets);
+      this.drawFuseScores(ctx);
+      this.drawCoinFlights(ctx, assets);
       ctx.restore();
     },
 
-    drawPipeAt(ctx, assets, t, x, y, scale, sheetOverride) {
+    drawFuseScore(ctx, count, row, alpha) {
+      // Exact RocketMania.RWG 0x4290b0:
+      // value = floor(count * 5 * diffMult), hue = min(255, count * 5) -> HSL(h*360/255, 100%, 50%),
+      // x = colToX(-1) - 30 = 178, y = rowToY(row) + 28 = 106 + row * 42.
+      if (alpha <= 0.01 || count <= 0 || row < 0) return;
+      const mult = (this.game.diff && this.game.diff.mult) || 1;
+      const val = Math.trunc(count * 5 * mult);
+      const hue = (Math.min(255, count * 5) / 255) * 360;
+      const x = C.GRID.x - this.tile - 30;
+      const y = C.GRID.y + row * this.tile + 28;
+      ctx.save();
+      ctx.globalAlpha = U.clamp(alpha, 0, 1);
+      ctx.font = "bold 20px 'Trebuchet MS', system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "rgba(8, 6, 4, 0.85)";
+      ctx.strokeText(String(val), x, y);
+      ctx.fillStyle = "hsl(" + hue.toFixed(1) + ", 100%, 52%)";
+      ctx.fillText(String(val), x, y);
+      ctx.restore();
+    },
+
+    drawFuseScores(ctx) {
+      // Live running fuse counter during burn (0x429230)
+      if (this.fuseRow >= 0 && this.fuseCount > 0) {
+        this.drawFuseScore(ctx, this.fuseCount, this.fuseRow, 1);
+      }
+      // Fading final fuse score popups after burn completes (0x429080 -> 0x425a60, subtype 9)
+      if (this.fusePopups && this.fusePopups.length) {
+        for (const p of this.fusePopups) {
+          const alpha = 1 - p.age / Math.max(0.01, p.dur);
+          this.drawFuseScore(ctx, p.count, p.row, alpha);
+        }
+      }
+    },
+
+    drawCoinFlights(ctx, assets) {
+      // Flying collected coins arcing to the Coins Collected jar (135, 420)
+      if (!this.coinFlights || !this.coinFlights.length) return;
+      for (const f of this.coinFlights) {
+        const img = assets.get(COIN_SPRITE[f.value] || "coinbronze");
+        const glow = assets.get("coinglow");
+        const s = 32;
+        ctx.save();
+        if (U.isImgValid(glow)) {
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = 0.65;
+          U.drawImageSafe(ctx, glow, f.x - 24, f.y - 24, 48, 48);
+          ctx.globalCompositeOperation = "source-over";
+          ctx.globalAlpha = 1;
+        }
+        if (U.isImgValid(img)) {
+          U.drawImageSafe(ctx, img, f.x - s / 2, f.y - s / 2, s, s);
+        } else {
+          ctx.fillStyle = "#ffd24a";
+          ctx.beginPath(); ctx.arc(f.x, f.y, s * 0.4, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+    },
+
+    drawPipeAt(ctx, assets, t, x, y, scale, sheetOverride, skipShadow) {
       const flow = t.flow || 0;
-      // RocketMania.RWG 0x41e770 & 0x42bdb0 exact slot mapping:
-      // idle = white (+0x610), match-only = orange (+0x600), match+rocket = gold (+0x5fc),
-      // rocket-only = red (+0x608), grace/unburnt = blue (+0x5f8), burnt = green (+0x60c).
+      // RocketMania.RWG 0x41e770 & 0x42bdb0 + video1.mkv 00:23 / 00:27-00:30:
+      // idle = white (+0x610), match-only = gold (+0x5fc, #bc9f36 ~ video #baa047),
+      // rocket-only = red (+0x608), grace/unburnt = orange (+0x5f8 in shipped game),
+      // burnt = green (+0x60c).
       const matchSide = (t.dMatch || 0) <= (t.dRocket || 0);
       let sheet = sheetOverride || "pipes_white";
       let gold = false;
       if (!sheetOverride) {
-        if (flow === 1) sheet = "pipes_orange";
+        if (flow === 1) sheet = "pipes_gold";
         else if (flow === 2) sheet = "pipes_red";
         else if (flow === 3) { sheet = matchSide ? "pipes_gold" : "pipes_red"; gold = matchSide; }
       }
@@ -157,11 +209,14 @@
       const dx = x + (this.tile - size) / 2;
       const dy = y + (this.tile - size) / 2;
 
-      const shadow = assets.get("pipes_shadow");
-      if (U.isImgValid(shadow)) {
-        ctx.globalAlpha = 0.35;
-        U.drawFrameSafe(ctx, shadow, col * 42, row * 42, 42, 42, dx + 1, dy + 2, size, size);
-        ctx.globalAlpha = 1;
+      if (!skipShadow) {
+        const shadow = assets.get("pipes_shadow");
+        if (U.isImgValid(shadow)) {
+          const prevAlpha = ctx.globalAlpha;
+          ctx.globalAlpha = prevAlpha * 0.35;
+          U.drawFrameSafe(ctx, shadow, col * 42, row * 42, 42, 42, dx + 1, dy + 2, size, size);
+          ctx.globalAlpha = prevAlpha;
+        }
       }
       if (U.isImgValid(img)) {
         U.drawFrameSafe(ctx, img, col * 42, row * 42, 42, 42, dx, dy, size, size);
@@ -184,10 +239,13 @@
       const cx = x + ts / 2, cy = y + ts / 2;
       const m = this.maskOf(t);
       const color = sheetOverride === "pipes_green" ? "#4ee36b"
+        : sheetOverride === "pipes_orange" ? "#ff9a2e"
+        : sheetOverride === "pipes_gold" ? "#ffd24a"
+        : sheetOverride === "pipes_red" ? "#ff4d4d"
         : sheetOverride === "pipes_white" ? "#f3efe2"
         : flow === 3
           ? ((t.dMatch || 0) <= (t.dRocket || 0) ? "#ffd24a" : "#ff4d4d")
-          : flow === 1 ? "#ff9a2e" : flow === 2 ? "#ff4d4d" : "#f3efe2";
+          : flow === 1 ? "#ffd24a" : flow === 2 ? "#ff4d4d" : "#f3efe2";
       ctx.save();
       ctx.strokeStyle = color;
       ctx.lineWidth = 8 * scale;
@@ -221,30 +279,27 @@
         return;
       }
 
-      // Grace window flash (0.66s): keep warm connected fuse colors (no blue path)
-      // with a linear additive glow ramp as ignition approaches.
+      // Grace window flash (0.66s = 0x42 ticks @ 100 Hz, FUN_00425410 & FUN_0041e770):
+      // Normal alpha cross-fade from pipes_white (+0x610) base to pipes_orange (+0x5f8
+      // in shipped video1.mkv 00:27-00:30, f_05 -> f_06) with alpha k = 1 - igniteTimer/0.66.
       if (this.phase === "igniting" && t.flow === 3) {
         const grace = C.BURN_GRACE || 0.66;
         const k = U.clamp(1 - Math.max(0, this.igniteTimer) / grace, 0, 1);
-        this.drawPipeAt(ctx, assets, t, x, y, 1);
+        this.drawPipeAt(ctx, assets, t, x, y, 1, "pipes_white");
         if (k > 0.01) {
           ctx.save();
-          ctx.globalCompositeOperation = "lighter";
-          ctx.globalAlpha = k * 0.42;
-          this.drawPipeAt(ctx, assets, t, x, y, 1, "pipes_white");
+          ctx.globalAlpha = k;
+          this.drawPipeAt(ctx, assets, t, x, y, 1, "pipes_orange", true);
           ctx.restore();
         }
         return;
       }
 
-      // Burning phase: unburnt tiles keep warm connected colors (no blue path);
-      // burnt tiles turn green (+0x60c) until all sparks finish.
+      // Burning phase (FUN_00425b50, FUN_00425ca0, FUN_0041e770 & video1.mkv f_07 -> f_08):
+      // unburnt tiles ahead of the spark stay solid pipes_orange (+0x5f8);
+      // burnt tiles flip immediately to pipes_green (+0x60c) until all sparks finish.
       if (this.phase === "burning" && t.burn > 0) {
-        if (t.burnt) {
-          this.drawPipeAt(ctx, assets, t, x, y, 1, "pipes_green");
-        } else {
-          this.drawPipeAt(ctx, assets, t, x, y, 1);
-        }
+        this.drawPipeAt(ctx, assets, t, x, y, 1, t.burnt ? "pipes_green" : "pipes_orange");
         return;
       }
 
@@ -289,8 +344,9 @@
       const x = C.GRID.x + c * this.tile + this.tile / 2;
       let y = C.GRID.y + r * this.tile + this.tile / 2;
       if (t.fallOffset > 0) y -= t.fallOffset;
-      const bob = Math.sin(this.time * 3 + c * 1.7 + r) * 2;
       const item = t.item;
+      if (item.dropOffset > 0) y -= item.dropOffset;
+      const bob = item.dropOffset > 0 ? 0 : Math.sin(this.time * 3 + c * 1.7 + r) * 2;
       if (item.kind === "match") {
         const torch = assets.get("torch");
         const fizzle = item.fizzle == null ? null : item.fizzle;
@@ -375,49 +431,57 @@
     },
 
     drawTorches(ctx, assets) {
-      const x = C.MATCH_X;
+      // Exact left match flames aligned to poleleft.png's 9 hooks (video1.mkv t22_02.png):
+      // hook tips at x=222, y=98+r*42; flame cores centered at x=221, y=98+r*42.
+      // No synthetic stick rail or bracket — poleleft.png already contains the metal hooks.
       const fw = 50, fh = 60;
-      const cx = x + 15;
+      const cx = C.MATCH_X;
       ctx.save();
-      ctx.strokeStyle = "rgba(214,170,96,.55)"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(cx, C.GRID.y - 8); ctx.lineTo(cx, C.GRID.y + this.rows * this.tile + 2); ctx.stroke();
-      ctx.strokeStyle = "rgba(255,230,170,.28)"; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(cx - 1, C.GRID.y - 8); ctx.lineTo(cx - 1, C.GRID.y + this.rows * this.tile + 2); ctx.stroke();
       for (let r = 0; r < this.rows; r++) {
-        const y = C.GRID.y + r * this.tile + 1;
         const lit = this.game.mode !== "strategy" || this.game.matchCount > 0 || this.game.state !== "playing";
         const flash = this.torchFlash[r] > 0 ? 1 : 0;
-        const cy = y + 20;
-        const glow = assets.get("coinglow");
+        const cy = C.GRID.y + r * this.tile + 20;
+        const pulse = Math.sin(this.time * 5.2 + r * 1.1);
         if (lit) {
           ctx.save();
           ctx.globalCompositeOperation = "lighter";
-          ctx.globalAlpha = 0.4 + 0.12 * Math.sin(this.time * 5 + r) + flash * 0.3;
-          if (U.isImgValid(glow)) U.drawImageSafe(ctx, glow, cx - 29, cy - 29, 58, 58);
+          const haloR = 30 + pulse * 1.8 + flash * 6;
+          const halo = ctx.createRadialGradient(cx, cy, 4, cx, cy, haloR);
+          halo.addColorStop(0, "rgba(255,250,210,0.46)");
+          halo.addColorStop(0.38, "rgba(255,170,40,0.34)");
+          halo.addColorStop(0.72, "rgba(215,95,12,0.14)");
+          halo.addColorStop(1, "rgba(180,60,0,0)");
+          ctx.fillStyle = halo;
+          ctx.beginPath(); ctx.arc(cx, cy, haloR, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         }
         const flame = assets.get("matchflame");
         if (U.isImgValid(flame)) {
-          // Exact frame formula from RocketMania.RWG 0x41ec20 (additive blending)
+          // Exact frame formula from RocketMania.RWG 0x41ec20
           const tick = this.tickCount || Math.floor(this.time * 100);
           const yi = Math.floor(cy);
           const frame = ((Math.floor((tick % 100) / 10) + (yi % 7) + (yi % 5) + (yi % 3)) % 10 + 10) % 10;
-          const scale = (lit ? 1 : 0.82) * (1 + flash * 0.16);
+          const scale = (lit ? 1.06 : 0.72) * (1 + flash * 0.16);
+          const dw = fw * scale, dh = fh * scale;
+          // matchflame.png frame 0 opaque bbox center is (25, 32.5)
+          const dx = cx - 25 * scale;
+          const dy = cy - 32.5 * scale;
           ctx.save();
-          if (lit) ctx.globalCompositeOperation = "lighter";
-          ctx.globalAlpha = lit ? 1 : 0.35;
-          U.drawFrameSafe(ctx, flame, frame * fw, 0, fw, fh,
-            cx - 20 * scale, cy - 24 * scale, 40 * scale, 48 * scale);
+          if (lit) {
+            ctx.globalAlpha = 0.88;
+            U.drawFrameSafe(ctx, flame, frame * fw, 0, fw, fh, dx, dy, dw, dh);
+            ctx.globalCompositeOperation = "lighter";
+            ctx.globalAlpha = 0.92;
+            U.drawFrameSafe(ctx, flame, frame * fw, 0, fw, fh, dx, dy, dw, dh);
+          } else {
+            ctx.globalAlpha = 0.25;
+            U.drawFrameSafe(ctx, flame, frame * fw, 0, fw, fh, dx, dy, dw, dh);
+          }
           ctx.restore();
         } else {
           ctx.fillStyle = lit ? "#ffd24a" : "#5b6b5a";
-          ctx.beginPath(); ctx.ellipse(cx, cy, 9, 15, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(cx, cy, 11, 18, 0, 0, Math.PI * 2); ctx.fill();
         }
-        // A small metal bracket where the flame meets the rail.
-        ctx.fillStyle = lit ? "rgba(96,62,26,.85)" : "rgba(48,58,52,.6)";
-        U.roundRect(ctx, cx - 9, y + 38, 18, 5, 2); ctx.fill();
-        ctx.fillStyle = "rgba(255,226,150," + (lit ? 0.55 : 0.2) + ")";
-        U.roundRect(ctx, cx - 6, y + 39, 12, 2, 1); ctx.fill();
       }
       ctx.restore();
     },
@@ -430,7 +494,8 @@
         const name = lvl >= 10 ? "rocket10" : "rocket" + (lvl < 10 ? "0" : "") + lvl;
         const img = assets.get(name);
         const x = C.ROCKET_X;
-        const y = C.GRID.y + r * this.tile - 28;
+        // Align rocket stick bottom (png y=91) to poleright.png blue clips (96.5 + r*42)
+        const y = C.GRID.y + r * this.tile - 75;
         const t = this.grid[r][this.cols - 1];
         const hot = t && (t.flow & 1) && (this.maskOf(t) & 2);
         if (hot) {

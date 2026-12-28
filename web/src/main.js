@@ -30,6 +30,10 @@
       this.time = 0;
       this.loadLoaded = 0;
       this.loadTotal = 0;
+      this.loadAnimPct = 0;
+      this.dragonTalkUntil = 0;
+      this.welcomePlayed = false;
+      this.pendingSaved = null;
       this.showPause = false;
       this.levelResult = null;
       this.overResult = null;
@@ -97,9 +101,13 @@
         const result = this.game.prepareStage2();
         this.levelResult = result;
         this.state = "levelup";
-      } else {
+      } else if (this.isVerify || this.isSelftest() || U.query("atb_ui")) {
+        this.loadAnimPct = 1;
         this.state = "menu";
         RM.Audio.playMusic("menu");
+      } else {
+        // Stay on LoadingScreen until user clicks "CLICK HERE TO PLAY!" (0x4111b0)
+        this.state = "boot";
       }
       try { RM.Shell.init(this); } catch (e) {}
       const uiProbe = U.query("atb_ui");
@@ -121,8 +129,13 @@
               this.game.launchedThisLevel = 7;
               this.namePrompted = true;
               this.game.gameOver("outOfTime");
+            } else if (uiProbe === "coinhint") {
+              this.startGame("classic", "easy", false, { noIntro: true });
+              this.game.level = 2;
+              this.modeIntro = { mode: "coinUpgrade", t: 0, dontShow: false };
+              this.game.paused = true;
             } else if (uiProbe === "dragonfire") {
-              this.startGame("classic", "easy");
+              this.startGame("classic", "easy", false, { noIntro: true });
               this.game.score = 186420;
               this.startLevelClearCinematic({
                 level: 1, score: 186420, launched: 16, target: 12,
@@ -130,8 +143,8 @@
                 timeBonus: 1240, coinBonus: 0, upgrades: 2,
                 rankKey: "rankPerformer", nextRank: { t: 320000 },
               });
-              for (let k = 0; k < 220; k++) this.stepCinematicTick(this.cinematic);
-              this.cinematic.t = 2.2;
+              for (let k = 0; k < 245; k++) this.stepCinematicTick(this.cinematic);
+              this.cinematic.t = 2.45;
               this.cinematic.freeze = true;
             } else if (uiProbe === "dragon") {
               this.startGame("classic", "easy");
@@ -145,6 +158,31 @@
                 const tt = bd.grid[r][c];
                 if (tt) tt.item = { kind: "match", bonus: true, fizzle: f };
               });
+            } else if (uiProbe === "loading") {
+              this.loadLoaded = this.loadTotal || 1;
+              this.loadAnimPct = 1;
+              this.state = "boot";
+            } else if (uiProbe === "continue") {
+              this.pendingMode = "classic";
+              this.pendingSaved = { mode: "classic", difficulty: "easy", level: 2, score: 1940 };
+              this.state = "continue";
+            } else if (uiProbe === "difficulty") {
+              this.pendingMode = "classic";
+              this.state = "difficulty";
+            } else if (uiProbe === "intro") {
+              this.startGame("classic", "easy", false, { noIntro: true });
+              this.modeIntro = { mode: "classic", t: 2.0, dontShow: false };
+              this.game.paused = true;
+            } else if (uiProbe === "hint") {
+              this.startGame("classic", "easy", false, { noIntro: true });
+              const bd = this.game.board;
+              if (bd) {
+                bd.demoLevel();
+                const mid = bd.grid[4] && bd.grid[4][3];
+                if (mid) mid.rot = (mid.rot + 1) % 4;
+                bd.computeFlow();
+                this.hintBubble = { c: 3, r: 4, t: 1.0 };
+              }
             } else if (uiProbe === "name") {
               RM.Shell.promptName({ score: 186420, rankKey: "rankPerformer" }, () => {});
             }
@@ -197,15 +235,200 @@
       } catch (e) {}
     }
 
-    startGame(mode, difficulty, demo) {
+    isSelftest() {
+      try {
+        if (window.parent && window.parent !== window && /selftest/i.test(window.parent.location.pathname || "")) return true;
+      } catch (e) {}
+      return false;
+    }
+
+    findOneClickHint() {
+      const b = this.game && this.game.board;
+      if (!b || !b.grid) return null;
+      for (let r = 0; r < b.rows; r++) {
+        for (let c = 0; c < b.cols; c++) {
+          const t = b.grid[r][c];
+          if (!t || t.type === "cross") continue;
+          const orig = t.rot;
+          for (const d of [-1, 1]) {
+            t.rot = (orig + d + 4) % 4;
+            b.computeFlow();
+            const ok = b.ready;
+            t.rot = orig;
+            if (ok) {
+              b.computeFlow();
+              return { c, r, t: 0 };
+            }
+          }
+        }
+      }
+      b.computeFlow();
+      return null;
+    }
+
+    playDragonVoice(id, durationSec) {
+      if (this.isVerify) return;
+      RM.Audio.play(id, { volume: 0.9, force: true });
+      this.dragonTalkUntil = Math.max(this.dragonTalkUntil || 0, this.time + (durationSec || 2.0));
+    }
+
+    ensureFirstHint(mode) {
+      if (this.firstHintDone[mode] || !RM.Storage.getSettings().hints) return false;
+      const b = this.game && this.game.board;
+      if (!b || !b.grid) return false;
+      let found = this.findOneClickHint();
+      if (!found && mode !== "arcade") {
+        // Original RocketMania.RWG guarantees a 1-click starter fuse on the first game (t16_03.png)
+        const r = 4;
+        if (b.grid[r] && b.grid[r].every((t) => !!t)) {
+          for (let c = 0; c < b.cols; c++) {
+            const t = b.grid[r][c];
+            t.type = "straight";
+            t.rot = c === 3 ? 0 : 1; // vertical at col 3 -> 1 click completes the fuse!
+          }
+          b.computeFlow();
+          found = { c: 3, r, t: 0 };
+        }
+      }
+      this.firstHintDone[mode] = true;
+      if (found) {
+        this.hintBubble = found;
+        this.playDragonVoice("voiceClickTile", 5.11);
+        return true;
+      }
+      return false;
+    }
+
+    triggerGetReady() {
+      // Exact "Get Ready!" cue + get_ready_02.ogg (1.07s, video1.mkv 01:10-01:11, g_02.png)
+      this.getReadyTimer = 1.5;
+      this.playDragonVoice("voiceGetReady", 1.07);
+    }
+
+    dismissModeIntro() {
+      const intro = this.modeIntro;
+      if (!intro) return;
+      if (intro.dontShow) {
+        const cur = RM.Storage.getSettings().skipModeIntro || {};
+        cur[intro.mode] = true;
+        RM.Storage.saveSettings({ skipModeIntro: cur });
+      }
+      this.modeIntro = null;
+      this.game.paused = this.showPause;
+      if (intro.mode === "coinUpgrade") {
+        this.triggerGetReady();
+      } else if (!this.ensureFirstHint(intro.mode)) {
+        this.playDragonVoice("voiceLaunchFireworks", 2.37);
+      }
+    }
+
+    saveCurrentGame() {
+      const g = this.game;
+      if (!g || !g.board || (g.state !== "playing" && g.state !== "paused")) return;
+      if (g.levelComplete) return;
+      const b = g.board;
+      const grid = [];
+      for (let r = 0; r < b.rows; r++) {
+        const row = [];
+        for (let c = 0; c < b.cols; c++) {
+          const t = b.grid[r][c];
+          row.push(t ? { type: t.type, rot: t.rot, item: t.item ? Object.assign({}, t.item) : null } : null);
+        }
+        grid.push(row);
+      }
+      const rockets = b.rockets.map((rk) => ({ row: rk.row, level: rk.level || 1 }));
+      RM.Storage.saveActiveGame(g.mode, {
+        mode: g.mode,
+        difficulty: g.difficulty,
+        level: g.level,
+        score: g.score,
+        target: g.target,
+        launchedThisLevel: g.launchedThisLevel,
+        coinBox: g.coinBox,
+        timeLeft: g.timeLeft,
+        timeMax: g.timeMax,
+        matchCount: g.matchCount,
+        rockets,
+        grid,
+      });
+    }
+
+    openModeEntry(mode) {
+      this.pendingMode = mode;
+      const saved = RM.Storage.getSavedGame(mode);
+      if (saved && !this.isVerify && !this.isSelftest()) {
+        this.pendingSaved = saved;
+        this.state = "continue";
+      } else {
+        this.pendingSaved = null;
+        this.state = "difficulty";
+      }
+    }
+
+    resumeSavedGame(mode) {
+      const sv = this.pendingSaved || RM.Storage.getSavedGame(mode);
+      if (!sv || !sv.grid) {
+        this.state = "difficulty";
+        return;
+      }
+      this.startGame(sv.mode || mode, sv.difficulty || "easy", false, { noIntro: true });
+      const g = this.game, b = g.board;
+      g.level = sv.level || 1;
+      g.score = sv.score || 0;
+      g.target = sv.target || g.target;
+      g.launchedThisLevel = sv.launchedThisLevel || 0;
+      g.coinBox = sv.coinBox || 0;
+      if (sv.timeMax) g.timeMax = sv.timeMax;
+      if (sv.timeLeft != null) g.timeLeft = sv.timeLeft;
+      if (sv.matchCount != null) g.matchCount = sv.matchCount;
+      if (b && Array.isArray(sv.grid)) {
+        for (let r = 0; r < b.rows; r++) {
+          for (let c = 0; c < b.cols; c++) {
+            const cell = sv.grid[r] && sv.grid[r][c];
+            if (!cell) { b.grid[r][c] = null; continue; }
+            const t = b.makeTile(c, r);
+            t.type = cell.type;
+            t.rot = cell.rot;
+            t.item = cell.item ? Object.assign({}, cell.item) : null;
+            b.grid[r][c] = t;
+          }
+        }
+        if (Array.isArray(sv.rockets)) {
+          for (let i = 0; i < b.rockets.length && i < sv.rockets.length; i++) {
+            b.rockets[i].level = sv.rockets[i].level || 1;
+            b.rockets[i].state = "idle";
+          }
+        }
+        b.computeFlow();
+      }
+      this.pendingSaved = null;
+    }
+
+    startGame(mode, difficulty, demo, opts) {
+      if (!demo && !this.isVerify && !this.isSelftest()) {
+        RM.Storage.clearSavedGame(mode);
+      }
       this.pendingMode = mode;
       this.game.start(mode, difficulty, demo ? "gameplay" : null);
       this.state = "playing";
       this.showPause = false;
+      this.modeIntro = null;
+      this.hintBubble = null;
+      this.firstHintDone = this.firstHintDone || {};
       this.levelResult = null;
       this.overResult = null;
       this.namePrompted = false;
       RM.Audio.playMusic("game");
+      const noIntro = !!(opts && opts.noIntro);
+      if (!demo && !noIntro && !this.isVerify && !this.isSelftest()) {
+        const skip = (RM.Storage.getSettings().skipModeIntro || {})[mode];
+        if (!skip) {
+          this.modeIntro = { mode, t: 0, dontShow: false };
+          this.game.paused = true;
+        } else {
+          this.ensureFirstHint(mode);
+        }
+      }
     }
 
     showLevelUp(result) {
@@ -214,6 +437,7 @@
       this.showPause = false;
       this.game.paused = true;
       this.game.state = "levelup";
+      this.playDragonVoice("voiceWellDone", 1.39);
     }
 
     startLevelClearCinematic(result) {
@@ -228,19 +452,21 @@
         // RocketMania.RWG 0x425940: board+0x44c = 500 (5.0s tile jitter during clear)
         b.clearShake = 5.0;
       }
-      // RocketMania.RWG 0x425940 + 0x4163a0 + 0x4166b0 + 0x4172f0 (preset 0):
-      // 4.00s (400 ticks @ 100 Hz) cinematic; dragon swoops from (200,-200) -> (70,310)
-      // on a damped spring (k=0.0025, damp=0.94), spraying 100/s explosion.png fireballs.
+      // Exact RocketMania.RWG 0x425940 + 0x426f40 + 0x4163a0 + 0x4166b0 + 0x4172f0 (preset 0):
+      // 400 ticks (4.00s) @ 100 Hz; cue at tick 40 (timer=0x168), dragon enters & emits fire at tick 100 (timer=300).
+      // Dragon starts at (200, -200), glides to (70, 310) (glideMode=1), angleVel=0.004.
       this.cinematic = {
         t: 0, dur: 4.5, result,
         tickAccum: 0, tickCount: 0,
         fireStarted: false, roarCued: false, ended: false,
         clearedRows: 0,
-        headX: 72, headY: -180,
-        targetX: 72, targetY: 310,
+        headX: 200, headY: -200,
+        targetX: 70, targetY: 310,
         angle: 0,
+        angleVel: 0.004,
         emitLeft: 0,
         fireParticles: [],
+        sparkles: [],
         puffs: [],
       };
       this.fx.shake(3, 0.3);
@@ -249,58 +475,63 @@
     stepCinematicTick(c) {
       c.tickCount++;
       const t = c.tickCount * 0.01;
-      // Exact firebreathing glide from RocketMania.RWG 0x4166b0 (branch param_1[0x29] == 1)
-      // matched frame-by-frame to video/video1.mkv 59.0s-62.0s:
-      // Starts entering early (0.25s), dives fast (3.0 px/tick while y < 0), then glides
-      // steadily across rows 0..8 (1.33 px/tick) with gentle horizontal sway (20 * sin(y * 0.0125)).
-      if (c.tickCount === 25 && !c.fireStarted) {
+      // 0x426f40 line 386: timer == 0x168 (tick 40) -> voice 0x3a ("Level Up 02")
+      if (c.tickCount === 40 && !c.roarCued) {
+        c.roarCued = true;
+        RM.Audio.play("voiceLevelUp", { volume: 0.9, force: true });
+      }
+      // 0x426f40 line 389 + 0x4163a0: timer == 300 (tick 100) -> dragon swoop & fire emitter preset 0
+      // (emitRate = 2 particles/tick, emitLeft = 300 ticks = 3.00s)
+      if (c.tickCount === 100 && !c.fireStarted) {
         c.fireStarted = true;
-        c.headY = -150;
-        c.targetX = 72; c.targetY = 310;
-        c.emitLeft = 360; // 3.60s continuous billowing fire plume
+        c.headX = 200; c.headY = -200;
+        c.targetX = 70; c.targetY = 310;
+        c.emitLeft = 300;
+        c.angle = 0; c.angleVel = 0.004;
         RM.Audio.play("dragon", { volume: 0.85, force: true });
         this.fx.shake(6, 0.55);
       }
+      // Exact 0x4166b0 glideMode==1 branch (this+0xa4 = 1):
       if (c.fireStarted && !c.ended) {
+        c.angle += c.angleVel;
+        c.angleVel -= c.angle * 0.0004;
+        c.angle *= 0.99;
         if (c.headY < c.targetY) {
           c.headY += c.headY < 0 ? 3.0 : 1.33;
           if (c.headY > c.targetY) c.headY = c.targetY;
         }
         c.headX = c.targetX + Math.sin(c.headY * 0.0125) * 20.0;
-        // Subtle pitch tilt as dragon sweeps down
-        const norm = U.clamp(c.headY / 310, 0, 1);
-        c.angle = U.lerp(-0.18, 0.04, norm);
       } else if (c.ended) {
-        c.headY += 2.2;
-        c.headX += 1.2;
+        // 0x4164f0: exit toward (420, 80)
+        c.headX += (420 - c.headX) * 0.04;
+        c.headY += (80 - c.headY) * 0.04;
       }
 
-      // 0x416470 + video1.mkv c_05..c_11:
-      // Lush white-hot-to-orange explosion.png plume blasting rightward & slightly upward
-      // from dragon mouth (headX+148, headY+104). 2 particles/tick for thick billowing look.
+      // 0x416470 + 0x4163a0 + 0x4172f0 preset 0:
+      // Mouth at (headX + 145, headY + 95); emitRate = 2 particles/tick;
+      // dir = normalize(2.5±0.3, 1.0±0.4), speed = 2.5±1.0 px/tick, life = 100±20 ticks, drag=1.0, grav=0.
       if (c.emitLeft > 0) {
         c.emitLeft--;
-        const mx = c.headX + 148;
-        const my = c.headY + 104;
+        const mx = c.headX + 145;
+        const my = c.headY + 95;
         const heightNorm = U.clamp((c.headY + 20) / 260, 0, 1);
-        const baseDy = U.lerp(-1.15, 0.05, heightNorm);
-        const burst = 2;
-        for (let b = 0; b < burst; b++) {
+        const baseDy = U.lerp(-1.0, 0.05, heightNorm);
+        for (let b = 0; b < 2; b++) {
           if (c.fireParticles.length >= 280) break;
-          let dx = 2.6 + U.rand(-0.35, 0.35);
-          let dy = baseDy + U.rand(-0.45, 0.45);
+          let dx = 2.5 + U.rand(-0.3, 0.3);
+          let dy = baseDy + U.rand(-0.4, 0.4);
           const len = Math.hypot(dx, dy) || 1;
           dx /= len; dy /= len;
-          const spd = 2.9 + U.rand(-1.1, 1.2); // px/tick @ 100 Hz
-          const life = 92 + U.randInt(-20, 20);
+          const spd = 2.5 + U.rand(-1.0, 1.0);
+          const life = 100 + U.randInt(-20, 20);
           c.fireParticles.push({
             x: mx + U.rand(-4, 4), y: my + U.rand(-5, 5),
             vx: dx * spd, vy: dy * spd,
             life, maxLife: life,
           });
         }
-        // Clear rows top-to-bottom synced with descending mouth/fire front.
-        this.applyRowSweep(c, c.headY + 150);
+        // 0x416470 + 0x428de0: clear rows synced with floor((headY + 75 - 30) / 42)
+        this.applyRowSweep(c, c.headY + 75);
       }
 
       // 0x4192d0: integrate fire particles (drag = 1.0, gravity = 0)
@@ -310,6 +541,19 @@
         if (p.life < 0) { c.fireParticles.splice(i, 1); continue; }
         p.x += p.vx;
         p.y += p.vy;
+      }
+
+      // 0x427d00 preset 0xb (11): integrate multicolored tile-clear star sparkles (drag = 0.90)
+      if (c.sparkles) {
+        for (let i = c.sparkles.length - 1; i >= 0; i--) {
+          const sp = c.sparkles[i];
+          sp.life--;
+          if (sp.life <= 0) { c.sparkles.splice(i, 1); continue; }
+          sp.x += sp.vx;
+          sp.y += sp.vy;
+          sp.vx *= 0.90;
+          sp.vy *= 0.90;
+        }
       }
 
       // 0x41d420 state==3, subtype==2: dust puff 3 frames at 11 ticks/frame
@@ -366,6 +610,7 @@
       let target = Math.floor((sweepY - 30) / 42);
       if (target < 0) target = 0;
       if (target > b.rows) target = b.rows;
+      const colors = ["#7dff7a", "#ff6c86", "#ffe86c", "#ff90d8", "#7cf2ff", "#ffffff"];
       while (c.clearedRows < target) {
         const r = c.clearedRows;
         for (let col = 0; col < b.cols; col++) {
@@ -374,7 +619,24 @@
           const x = C.GRID.x + col * b.tile;
           const y = C.GRID.y + r * b.tile;
           c.puffs.push({ x, y, ticks: 0 });
-          if (col % 2 === 0) this.fx.spark(x + 21, y + 21, "#ffcf5a", 2, 85, { gravity: 120 });
+          // 0x427d00 emitter preset 0xb (11): multicolored star sparkle burst per cleared tile!
+          if (c.sparkles && c.sparkles.length < 360) {
+            const count = 4;
+            for (let s = 0; s < count; s++) {
+              const ang = U.rand(0, Math.PI * 2);
+              const spd = U.rand(1.8, 5.5); // 0x40160000 = 5.5 px/tick max
+              const life = 50 + U.randInt(0, 70); // 50 + rand(0..70) ticks
+              c.sparkles.push({
+                x: x + 21 + U.rand(-12, 12),
+                y: y + 21 + U.rand(-12, 12),
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                life, maxLife: life,
+                color: colors[U.randInt(0, colors.length - 1)],
+                size: U.rand(10, 18),
+              });
+            }
+          }
           b.grid[r][col] = null;
         }
         c.clearedRows++;
@@ -383,11 +645,15 @@
     }
 
     showGameOver(result) {
+      if (this.game && this.game.mode) RM.Storage.clearSavedGame(this.game.mode);
       this.overResult = result;
       this.state = "gameover";
       this.showPause = false;
       this.game.paused = false;
       this.game.state = "gameover";
+      if (result && result.qualified) this.playDragonVoice("voiceNewHighScore", 2.02);
+      else if (result && result.reasonKey === "outOfTime") this.playDragonVoice("voiceOutOfTime", 1.48);
+      else this.playDragonVoice("voiceGameOver", 1.06);
       if (result.qualified && !this.isVerify && !this.namePrompted) {
         this.namePrompted = true;
         setTimeout(() => {
@@ -432,6 +698,7 @@
     }
 
     quitToMenu() {
+      this.saveCurrentGame();
       this.showPause = false;
       this.levelResult = null;
       this.overResult = null;
@@ -517,7 +784,7 @@
         this.pressedRect = btn;
         return;
       }
-      if (this.state === "playing" && !this.showPause) {
+      if (this.state === "playing" && !this.showPause && !this.modeIntro) {
         const board = this.game.board;
         if (board) {
           if (board.overDropZone(p.x, p.y) && this.game.modeCfg.falling) {
@@ -529,6 +796,7 @@
             this.activeCell = cell;
             if (e.button === 2) {
               board.rotate(cell.c, cell.r, 1);
+              this.hintBubble = null;
               this.activeCell = null;
             } else if (this.game.modeCfg.drag) {
               board.beginDrag(cell.c, cell.r, p.x, p.y);
@@ -563,19 +831,22 @@
       }
       this.pressedAction = null;
       this.pressedRect = null;
-      if (this.state === "playing" && !this.showPause && this.game.board) {
+      if (this.state === "playing" && !this.showPause && !this.modeIntro && this.game.board) {
         const board = this.game.board;
         if (board.drag) {
           const moved = board.drag.moved;
           const handled = board.endDrag();
-          if (handled) { this.activeCell = null; return; }
+          if (handled) { this.hintBubble = null; this.activeCell = null; return; }
           board.drag = null;
           if (moved) { this.activeCell = null; return; }
         }
         if (this.activeCell) {
           const cell = this.activeCell;
           this.activeCell = null;
-          if (e.button !== 2) board.rotate(cell.c, cell.r, this.rotateDir);
+          if (e.button !== 2) {
+            board.rotate(cell.c, cell.r, this.rotateDir);
+            this.hintBubble = null;
+          }
         }
       }
     }
@@ -597,7 +868,7 @@
           if (this.game.board.cellFromPoint(p.x, p.y)) cursor = "pointer";
         }
       }
-      if (this.findButton(p)) cursor = "pointer";
+      if (this.findButton(this.pointer)) cursor = "pointer";
       try { this.canvas.style.cursor = cursor; } catch (e) {}
     }
 
@@ -605,9 +876,17 @@
       const g = this.game;
       if (typeof action === "function") { action(); return; }
       switch (action) {
-        case "menuClassic": this.pendingMode = "classic"; this.state = "difficulty"; break;
-        case "menuArcade": this.pendingMode = "arcade"; this.state = "difficulty"; break;
-        case "menuStrategy": this.pendingMode = "strategy"; this.state = "difficulty"; break;
+        case "menuClassic": this.openModeEntry("classic"); break;
+        case "menuArcade": this.openModeEntry("arcade"); break;
+        case "menuStrategy": this.openModeEntry("strategy"); break;
+        case "startFromLoading":
+          this.state = "menu";
+          RM.Audio.playMusic("menu");
+          if (!this.welcomePlayed) {
+            this.welcomePlayed = true;
+            this.playDragonVoice("voiceWelcome", 2.77);
+          }
+          break;
         case "highscores": this.showHighScores(this.game.mode || "classic"); break;
         case "settings": this.openSettings(); break;
         case "help": this.openHelp(); break;
@@ -621,12 +900,22 @@
         case "pause": this.togglePause(); break;
         case "resume": this.resume(); break;
         case "restart": this.restart(); break;
+        case "dismissIntro": this.dismissModeIntro(); break;
+        case "toggleIntroSkip": if (this.modeIntro) this.modeIntro.dontShow = !this.modeIntro.dontShow; break;
+        case "vaseClick": this.vaseSlideOffset = (this.vaseSlideOffset || 0) + 1; break;
         case "nextLevel": {
           if (g.state === "levelup") {
             g.nextLevel();
             this.state = "playing";
             this.levelResult = null;
             this.game.paused = false;
+            const skipCoin = (RM.Storage.getSettings().skipModeIntro || {}).coinUpgrade;
+            if (g.level === 2 && g.modeCfg && g.modeCfg.coins && !skipCoin && !this.isVerify && !this.isSelftest()) {
+              this.modeIntro = { mode: "coinUpgrade", t: 0, dontShow: false };
+              this.game.paused = true;
+            } else {
+              this.triggerGetReady();
+            }
           }
           break;
         }
@@ -642,10 +931,16 @@
       const tag = (document.activeElement && document.activeElement.tagName) || "";
       if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
       const k = e.key;
+      if (this.modeIntro) {
+        if (k === " " || k === "Spacebar" || k === "Enter" || k === "Escape") {
+          e.preventDefault(); this.dismissModeIntro();
+        }
+        return;
+      }
       if (k === " " || k === "Spacebar") {
         if (this.state === "playing") { e.preventDefault(); this.togglePause(); }
       } else if (k === "Escape") {
-        if (this.state === "difficulty") { this.state = "menu"; }
+        if (this.state === "difficulty" || this.state === "continue") { this.state = "menu"; }
         else if (this.state === "playing") this.togglePause();
         else if (this.state === "highscores") this.quitToMenu();
       } else if (k === "m" || k === "M") {
@@ -678,7 +973,21 @@
       }
 
       try {
-        if (this.state === "playing" && !this.showPause) {
+        if (this.state === "boot") {
+          // Smooth loading bar sweep (~1.2s) with cosine-feathered leading edge (0x410bb0)
+          const realPct = this.loadTotal ? U.clamp(this.loadLoaded / this.loadTotal, 0, 1) : 0;
+          if (this.loadAnimPct < 1) {
+            this.loadAnimPct = Math.min(1, this.loadAnimPct + dt * 0.85);
+          }
+          if (realPct >= 1 && this.loadAnimPct >= 1 && (this.isVerify || this.isSelftest())) {
+            this.state = "menu";
+            RM.Audio.playMusic("menu");
+          }
+        } else if (this.state === "playing" && this.modeIntro) {
+          this.modeIntro.t += dt;
+        } else if (this.state === "playing" && !this.showPause) {
+          if (this.hintBubble) this.hintBubble.t += dt;
+          if (this.getReadyTimer > 0) this.getReadyTimer = Math.max(0, this.getReadyTimer - dt);
           this.game.update(dt);
         } else if (this.state === "levelclear") {
           this.updateCinematic(dt);

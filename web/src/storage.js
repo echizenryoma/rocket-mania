@@ -68,6 +68,7 @@
       fullscreen: false,
       rotateDir: -1,
       hints: true,
+      skipModeIntro: { classic: false, arcade: false, strategy: false, coinUpgrade: false },
       playerName: "Rocketeer",
     };
   }
@@ -99,12 +100,22 @@
   }
 
   function getSettings() {
-    const s = read("settings", settingsDefaults());
-    return Object.assign(settingsDefaults(), s || {});
+    const def = settingsDefaults();
+    const s = read("settings", def);
+    const out = Object.assign(def, s || {});
+    out.skipModeIntro = Object.assign(
+      { classic: false, arcade: false, strategy: false, coinUpgrade: false },
+      (s && s.skipModeIntro && typeof s.skipModeIntro === "object") ? s.skipModeIntro : {}
+    );
+    return out;
   }
 
   function saveSettings(patch) {
-    const next = Object.assign(getSettings(), patch || {});
+    const cur = getSettings();
+    const next = Object.assign(cur, patch || {});
+    if (patch && patch.skipModeIntro && typeof patch.skipModeIntro === "object") {
+      next.skipModeIntro = Object.assign({}, cur.skipModeIntro, patch.skipModeIntro);
+    }
     write("settings", next);
     return next;
   }
@@ -252,8 +263,26 @@
     return { ok: true };
   }
 
+  function getSavedGame(mode) {
+    const all = read("saved_games", {});
+    const sg = all && all[mode];
+    return sg && typeof sg === "object" && sg.grid ? sg : null;
+  }
+
+  function saveActiveGame(mode, snapshot) {
+    const all = read("saved_games", {});
+    if (!all || typeof all !== "object") return;
+    if (snapshot) all[mode] = snapshot;
+    else delete all[mode];
+    write("saved_games", all);
+  }
+
+  function clearSavedGame(mode) {
+    saveActiveGame(mode, null);
+  }
+
   function resetAll() {
-    for (const k of ["settings", "progress", "stats", "highscores"]) rawRemove(k);
+    for (const k of ["settings", "progress", "stats", "highscores", "saved_games"]) rawRemove(k);
     memory.clear();
   }
 
@@ -261,7 +290,7 @@
 
   RM.Storage = {
     getSettings, saveSettings, getProgress, saveProgress, getStats, addStats,
-    getHighScores, addHighScore, qualifies, exportSave, importSave, resetAll,
-    isPersistent, read, write, clone,
+    getHighScores, addHighScore, qualifies, getSavedGame, saveActiveGame, clearSavedGame,
+    exportSave, importSave, resetAll, isPersistent, read, write, clone,
   };
 })();

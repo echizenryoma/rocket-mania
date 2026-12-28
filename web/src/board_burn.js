@@ -2,6 +2,7 @@
 (function () {
   "use strict";
   const RM = (window.RM = window.RM || {});
+  const U = RM.U;
   const C = RM.CONFIG;
   const DIRS = [1, 2, 4, 8];
   const DIR_VEC = [
@@ -95,7 +96,40 @@
       }
     },
 
-    spawnSpark(prevR, prevC, r, c, overshoot) {
+    igniteRocketRow(row) {
+      if (!this.burn || !this.burn.pendingRockets) return false;
+      const rk = this.burn.pendingRockets.get(row);
+      if (!rk) return false;
+      const total = this.burn.launched || 1;
+      const idx = (this.burn.rocketOrders && this.burn.rocketOrders.has(row))
+        ? this.burn.rocketOrders.get(row) : 0;
+      this.burn.pendingRockets.delete(row);
+      const lvl = Math.min(10, rk.level || 1);
+      rk.state = "launching";
+      rk.timer = 1.15;
+      this.torchFlash[row] = 1.2;
+      const sprite = this.game.assets.get("rocket" + (lvl < 10 ? ("0" + lvl).slice(-2) : "10"));
+      // Start exactly on the mounted rocket center (drawRockets uses x=ROCKET_X, y=GRID.y+r*tile-75, size=100)
+      const x = C.ROCKET_X + 50;
+      const y = C.GRID.y + row * this.tile - 75 + 50;
+      // Exact RocketMania.RWG 0x425490 crowd "Ooh!" lookup table on the middle rocket apex:
+      // n=1 -> none; n=2,3 (tier 1) -> [0x10, 0x0f, 0x0c, 0x0d]; n>=4 (tier 2) -> [0x0e, 0x0f, 0x0c, 0x0e].
+      const isMid = total >= 2 && idx === Math.floor(total / 2);
+      const oohTable = total >= 4
+        ? ["ooh07b", "ooh08b", "ooh04c", "ooh07b"]
+        : ["ooh11", "ooh08b", "ooh04c", "ooh05"];
+      const oohId = isMid ? oohTable[U.randInt(0, 3)] : null;
+      this.game.fx.launchRocket(x, y, 100, sprite, 0, () => {
+        this.game.fx.firework(C.ROCKET_X + 70 + U.rand(-20, 20), U.rand(80, 190), 1.1, Math.random() < 0.5);
+        this.game.sfx("firework" + U.randInt(1, 6), { volume: 0.6, rate: U.rand(0.9, 1.1) });
+        if (oohId) this.game.sfx(oohId, { volume: 0.78, force: true });
+      });
+      this.game.sfx("launch", { volume: 0.7, rate: U.rand(0.92, 1.08) });
+      this.game.fx.floating(C.ROCKET_X + 42, y + 12, "x" + (this.game.mode === "strategy" ? 1 : lvl), "#ffd24a", 15, 0.1);
+      return true;
+    },
+
+    spawnSpark(prevR, prevC, r, c, overshoot, rocketRow) {
       // Exact spark entity from RocketMania.RWG 0x425ca0 (type=6, subtype=4).
       const ts = this.tile;
       const sx = C.GRID.x + prevC * ts + ts / 2;
@@ -111,14 +145,17 @@
         progress: 0,
         speed: overshoot ? SPARK_RATE_OVERSHOOT : SPARK_RATE_NORMAL,
         overshoot: !!overshoot,
+        rocketRow: rocketRow != null ? rocketRow : null,
       };
       this.sparks.push(sp);
       if (!overshoot && r >= 0 && r < this.rows && c >= 0 && c < this.cols) {
         const t = this.grid[r][c];
         if (t && !t.burnt) {
-          // 0x425ca0: mark destination tile burnt immediately upon spark spawn & collect item!
+          // 0x425ca0: mark destination tile burnt immediately upon spark spawn,
+          // bump running fuse counter (0x429050), and collect item!
           t.burnt = true;
           t.burn = 0.65;
+          this.fuseCount = (this.fuseCount || 0) + 1;
           if (!t.contactDone) {
             t.contactDone = true;
             this.contactItem(t, c, r);
@@ -142,7 +179,11 @@
         if (sp.progress < 1) continue;
         // Spark reached destination: remove it and propagate if not overshoot.
         this.sparks.splice(i, 1);
-        if (sp.overshoot) continue;
+        if (sp.overshoot) {
+          // Only launch the rocket once the flame actually arrives onto its fuse!
+          if (sp.rocketRow != null) this.igniteRocketRow(sp.rocketRow);
+          continue;
+        }
         const t = (sp.r >= 0 && sp.r < this.rows && sp.c >= 0 && sp.c < this.cols)
           ? this.grid[sp.r][sp.c] : null;
         if (!t) continue;
@@ -159,7 +200,11 @@
             this.spawnSpark(sp.r, sp.c, nr, nc, false);
           } else {
             // 0x424730: disconnected / boundary / already-burnt exit spawns 0.5-tile overshoot spark.
-            this.spawnSpark(sp.r, sp.c, nr, nc, true);
+            // If this east exit touches a pending rocket at col === cols - 1, ignite it on arrival!
+            const hitRocket = (d.out === 2 && sp.c === this.cols - 1 &&
+              this.burn && this.burn.pendingRockets && this.burn.pendingRockets.has(sp.r))
+              ? sp.r : null;
+            this.spawnSpark(sp.r, sp.c, nr, nc, true, hitRocket);
           }
         }
       }
@@ -172,9 +217,18 @@
       const y = C.GRID.y + r * this.tile + 10;
       if (item.kind.startsWith("coin")) {
         const v = item.value || 1;
-        this.game.sfx(v >= 10 ? "coin10" : v >= 5 ? "coin5" : v >= 2 ? "coin2" : "coin1", { volume: 0.65 });
-        this.game.fx.floating(x, y, "+" + v, "#ffe27a", 14);
-        this.game.fx.spark(x, y + 10, "#ffe27a", 5, 70, { gravity: 70 });
+        // Exact RocketMania.RWG 0x423270 case 6: detach coin and fly to Coins Collected
+        // jar at (135, 420) in 0.50 s (0.02/tick @ 100 Hz); coinBox increments on arrival!
+        this.coinFlights = this.coinFlights || [];
+        this.coinFlights.push({
+          sx: x, sy: y + 10,
+          tx: 135, ty: 420,
+          x, y: y + 10,
+          progress: 0,
+          rate: 2.0,
+          value: v,
+        });
+        this.game.fx.spark(x, y + 10, "#ff9ac8", 8, 95, { gravity: 40 });
       } else if (item.kind.startsWith("gem")) {
         const n = Number(item.kind.slice(3));
         const pts = Math.round((t.contactValue || 500) * this.game.diff.mult);
