@@ -42,7 +42,27 @@
     const w = f.contentWindow, app = w.__RM_APP__, RM = w.RM;
     await sleep(150);
 
+    const sounds = new Set(Object.values(RM.CONFIG.SOUND_MAP));
+    log("65 distinct RWG sounds and four music files", sounds.size === 65 &&
+      new Set(Object.values(RM.CONFIG.MUSIC)).size === 4, sounds.size);
     log("assets all loaded", app.assets.failed.length === 0, app.assets.failed.join(","));
+    // Verify the entire library separately from startup preloads.
+    if (location.protocol === "http:" || location.protocol === "https:") {
+      const response = await fetch("assets/images_manifest.json");
+      if (!response.ok) throw new Error("Image manifest HTTP " + response.status);
+      const sheets = await response.json();
+      const invalid = [];
+      for (const { name, w, h } of sheets) {
+        const image = new Image();
+        image.src = "assets/images/" + name;
+        try {
+          await image.decode();
+          if (image.naturalWidth !== w || image.naturalHeight !== h) invalid.push(name);
+        } catch { invalid.push(name); }
+      }
+      log("all PNGs decode at manifest dimensions", sheets.length >= 145 && !invalid.length,
+        invalid.length ? invalid.join(",") : sheets.length);
+    }
     const dragonFrames = [1, 2, 3, 4, 5, 6].map(i => app.assets.get("outofhole0" + i));
     log("dragon frames loaded", dragonFrames.every(img => img && img.complete && img.naturalWidth === 104),
       dragonFrames.map(img => img && img.naturalWidth).join(","));
@@ -59,6 +79,28 @@
     for (const time of times) app.ui.drawSidebarDragon.call({ app: { time } }, dragonCtx, app.assets);
     log("dragon stays emerged", plates.length === times.length && plates.every(i => i === 5), plates.join(","));
     log("dragon head sways", heads.length === times.length && new Set(heads).size > 1);
+    const tutorial = Object.create(app);
+    const cues = [];
+    tutorial.playDragonVoice = id => cues.push(id);
+    tutorial.beginTileHint({ c: 2, r: 5 });
+    plates.length = heads.length = 0;
+    const sampleReturn = dt => {
+      tutorial.updateDragonReturn(dt);
+      app.ui.drawSidebarDragon.call({ app: tutorial }, dragonCtx, app.assets);
+    };
+    sampleReturn(0.35);
+    const inTransit = tutorial.dragonReturn.x;
+    tutorial.hintBubble = null; // Player rotated before the line began in video1.mkv.
+    sampleReturn(0.65);
+    log("dragon exits left before emergence", inTransit > -50 && inTransit < 50 &&
+      tutorial.dragonReturn.x < -180 && plates.join() === "0,0");
+    for (const dt of [0.09, 0.08, 0.08, 0.09, 0.08, 0.07]) sampleReturn(dt);
+    log("six hole frames before speech", plates.join() === "0,0,1,2,3,4,5,5" &&
+      !heads.length && !cues.length, plates.join());
+    sampleReturn(0.01);
+    sampleReturn(0.5);
+    log("tile voice starts once at tick 150 even after early rotation",
+      heads.length === 2 && cues.join() === "voiceClickTile" && !tutorial.dragonReturn);
     const chestPlates = [0, 1, 2, 3, 4].map(i => app.assets.get("chest" + i));
     log("coin chest plates loaded", chestPlates.every(img => img && img.complete && img.naturalWidth === 57),
       chestPlates.map(img => img && img.naturalWidth).join(","));
@@ -78,6 +120,31 @@
       cv.dispatchEvent(new w.PointerEvent("pointerdown", opts));
       w.dispatchEvent(new w.PointerEvent("pointerup", opts));
     }
+
+    // Sample the opaque centers of both bar sheets without advancing the live loader.
+    const loadingCanvas = document.createElement("canvas");
+    loadingCanvas.width = 640;
+    loadingCanvas.height = 480;
+    const loadingCtx = loadingCanvas.getContext("2d", { willReadFrequently: true });
+    const loadingApp = { ctx: loadingCtx, assets: app.assets, loadTotal: 100, buttons: [] };
+    const loadingUI = Object.create(app.ui);
+    loadingUI.app = loadingApp;
+    function sampleLoading(loaded, animated) {
+      loadingApp.loadLoaded = loaded;
+      loadingApp.loadAnimPct = animated;
+      loadingApp.buttons = [];
+      loadingUI.drawLoading();
+      return [220, 420].map(x => loadingCtx.getImageData(x, 416, 1, 1).data[1]);
+    }
+    const emptyBar = sampleLoading(0, 0);
+    const halfBar = sampleLoading(50, 1);
+    const easingBar = sampleLoading(100, 0.5);
+    log("loading waits for both progress and animation", !loadingApp.buttons.length &&
+      halfBar.join() === easingBar.join());
+    const fullBar = sampleLoading(100, 1);
+    log("loading reveals gold from left to right", halfBar[0] === fullBar[0] &&
+      halfBar[1] === emptyBar[1] && fullBar.every((green, i) => green > emptyBar[i] + 50));
+    log("finished loading enables start", loadingApp.buttons.some(btn => btn.action === "startFromLoading"));
 
     // Canvas pointer routing: click the Classic menu plate.
     log("main menu hides high scores",
@@ -105,10 +172,14 @@
     // Classic game.
     const previousHints = RM.Storage.getSettings().hints;
     RM.Storage.saveSettings({ hints: true });
+    app.getReadyTimer = 1;
     app.startGame("classic", "easy");
+    log("new game clears previous Get Ready banner", app.getReadyTimer === 0);
     await sleep(120);
     const b = app.game.board;
     log("classic mode", app.state === "playing" && app.game.mode === "classic");
+    log("Classic tutorial waits for the first turn", !app.game.timerStarted &&
+      app.game.timeLeft === app.game.timeMax);
     log("classic full grid", b.countTiles() === 54, b.countTiles());
     log("nine rockets", b.rockets.length === 9);
     log("no instant fuse", !b.ready);
@@ -198,6 +269,7 @@
     const origSfx = app.game.sfx.bind(app.game);
     app.game.sfx = (id, opts) => { sfxLog.push(id); return origSfx(id, opts); };
     b.launch();
+    log("short fuse on ignition", sfxLog.includes("fuseShort") && !sfxLog.includes("fuse"));
     log("launch starts burn", b.phase === "burning", b.phase);
     log("launch leaves coins unbanked", app.game.coinBox === coinsBefore,
       coinsBefore + " -> " + app.game.coinBox);
@@ -231,6 +303,9 @@
     }
     log("demo coins arrive after flight", sawFlight && !b.coinFlights.length &&
       app.game.coinBox === coinsBefore + 15, app.game.coinBox - coinsBefore);
+    const volley = sfxLog.filter(id => id.startsWith("volley"));
+    log("one volley cue per burn", volley.length === 1 &&
+      volley[0] === "volley" + Math.min(5, app.game.launchedThisLevel), volley.join(","));
     app.game.sfx = origSfx;
     let rotKept = 0, rotChanged = 0;
     for (const [tt, sig] of keepers) {
@@ -291,6 +366,41 @@
     log("level 2 fresh grid", app.game.board.countTiles() === 54);
     log("level 2 has no scripted opener", !app.game.board.openingHint);
 
+    // Each connected horizontal row launches exactly one rocket. Keep effects
+    // isolated so the fixture cannot change progress or the live audio mix.
+    const pitches = [];
+    for (let count = 1; count <= 6; count++) {
+      const fixture = Object.assign(Object.create(app.game), {
+        fx: { spark() {}, floating() {}, shake() {}, launchRocket() {} },
+        addScore() {}, onLaunch() {},
+        sfx(id) { if (id.startsWith("volley")) pitches.push(id); },
+      });
+      const board = new RM.Board(fixture);
+      board.grid.forEach((row, r) => row.forEach(tile => {
+        Object.assign(tile, { type: "straight", rot: r < count ? 1 : 0, item: null });
+      }));
+      board.computeFlow();
+      board.launch();
+      board.finishBurn();
+    }
+    log("volley pitches cap at five rockets",
+      pitches.join() === "volley1,volley2,volley3,volley4,volley5,volley5", pitches.join());
+
+    // Simulate timer boundaries independently of browser frame rate.
+    const timerSounds = [];
+    const clock = Object.create(app.game);
+    Object.assign(clock, { timeLeft: 13.01, timeMax: 130, sessionTime: 1,
+      freezeTime: 0.01, sfx: id => timerSounds.push(id), toastKey() {} });
+    clock.updateTimer(0.01);
+    log("thaw once without consuming time", clock.timeLeft === 13.01 && timerSounds.join() === "ice");
+    clock.updateTimer(0.02);
+    log("last lantern and danger beat", timerSounds.join() === "ice,lantern,danger", timerSounds.join());
+    clock.timeLeft = 10.01;
+    clock.sessionTime = 1.5;
+    clock.updateTimer(0.02);
+    clock.updateTimer(0.02);
+    log("one rooster at ten seconds", timerSounds.filter(id => id === "rooster").length === 1);
+
     // Game over + high score prompt path.
     app.game.score = 12345;
     app.game.gameOver("outOfTime");
@@ -305,6 +415,19 @@
     }
     const hs = RM.Storage.getHighScores();
     log("high score record", (hs.classic || []).some(e => e.name === "TESTER" || e.score === 12345), JSON.stringify(hs.classic[0] || {}));
+
+    const voices = [];
+    const playVoice = app.playDragonVoice;
+    try {
+      app.playDragonVoice = id => voices.push(id);
+      log("game over schedules the final rank", app.finalRankAt > 0);
+      app.finalRankAt = app.time;
+      await waitFor(() => voices.includes("voiceFinalRank"), 1500);
+      app.showHighScores("classic");
+      log("final rank then leaderboard voice", voices.join() === "voiceFinalRank,voiceHighScores", voices.join());
+    } finally {
+      app.playDragonVoice = playVoice;
+    }
 
     // Storage export / reset / import round-trip.
     RM.Storage.saveSettings({ lang: "fr", music: 0.31, sfx: 0.42, muted: true });

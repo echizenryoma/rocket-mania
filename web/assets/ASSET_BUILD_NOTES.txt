@@ -1,4 +1,17 @@
+Arial10: white + _Arial10.png -> RGBA
+Arial10Bold: white + _Arial10Bold.png -> RGBA
+Arial8: white + _Arial8.png -> RGBA
+Arial8Bold: white + _Arial8Bold.png -> RGBA
+ArialBlack10: white + _ArialBlack10.png -> RGBA
+DomoAregato11Bold: white + _DomoAregato11Bold.png -> RGBA
+DomoAregato14Bold: white + _DomoAregato14Bold.png -> RGBA
+DomoAregato22Bold: DomoAregato22Bold.png + _DomoAregato22Bold.png -> RGBA
+DomoAregato36Bold: DomoAregato36Bold.png + _DomoAregato36Bold.png -> RGBA
+MyriadCondensedWeb11: white + _MyriadCondensedWeb11.png -> RGBA
 RankBackground: RankBackground.jpg (no mask)
+ShowcardGothic22: white + _ShowcardGothic22.png -> RGBA
+Verdana12Bold: white + _Verdana12Bold.png -> RGBA
+Verdana18Bold: white + _Verdana18Bold.png -> RGBA
 bigpinkstar: bigpinkstar.png (no mask)
 body: body.gif + _body.gif -> RGBA
 bomb: bomb.gif + _bomb.gif -> RGBA
@@ -30,6 +43,10 @@ explosion: explosion.gif (no mask)
 explosion-strip: explosion-strip.gif (no mask)
 fireworksnova1: fireworksnova1.gif (no mask)
 fireworksrotate1: fireworksrotate1.gif (no mask)
+flame: white + _flame.gif -> RGBA
+fontbig: fontbig.gif (no mask)
+fontsmall: fontsmall.gif (no mask)
+garamondfonttinyX: white + _garamondfonttinyX.gif -> RGBA
 gem01: gem01.gif + _gem01.gif -> RGBA
 gem02: gem02.gif + _gem02.gif -> RGBA
 gem03: gem03.gif + _gem03.gif -> RGBA
@@ -60,6 +77,8 @@ lanternfrozen: lanternfrozen.jpg + _lanternfrozen.gif -> RGBA
 lanternoff: lanternoff.jpg + _lanternoff.gif -> RGBA
 lanternon: lanternon.jpg + _lanternon.gif -> RGBA
 leaf: leaf.gif + _leaf.gif -> RGBA
+loadingbar: loadingbar.jpg + _loadingbar.gif -> RGBA
+loadingbarempty: loadingbarempty.jpg + _loadingbarempty.gif -> RGBA
 loadinggraphic: loadinggraphic.jpg (no mask)
 match-glow: match-glow.jpg (no mask)
 matchesleft: matchesleft.jpg (no mask)
@@ -117,6 +136,5 @@ sparkle_glow.png: luminance -> alpha
 fireworksnova1_glow.png: luminance -> alpha
 fireworksrotate1_glow.png: luminance -> alpha
 dust_glow.png: luminance -> alpha
-lanternon.png: luminance alpha (no native mask)
 matchflame.png: black-key -> soft alpha (10 frames x 50x60)
 pipes: 6 tinted RGBA sheets (white/green/orange/red/gold/shadow)

@@ -26,7 +26,7 @@
     corePreloaded: false,
   };
 
-  const CORE = ["rotate", "click", "launch", "fuse", "bomb", "coin1", "coin2", "coin5", "coin10", "gem", "gem1", "gem2", "gem3", "gem4", "tinkle", "ice2", "ting2", "ting4", "ting6", "ting8", "rocketBuy", "upgrade2", "voiceWelcome", "voiceClickTile", "voiceLaunchFireworks", "voiceLevelUp", "voiceGetReady"];
+  const CORE = ["fuseShort", "volley1", "volley2", "volley3", "volley4", "volley5", "rotate", "click", "launch", "fuse", "bomb", "coin1", "coin2", "coin5", "coin10", "gem", "gem1", "gem2", "gem3", "gem4", "tinkle", "ice2", "ting2", "ting4", "ting6", "ting8", "rocketBuy", "upgrade2", "voiceWelcome", "voiceClickTile", "voiceLaunchFireworks", "voiceLevelUp", "voiceGetReady"];
 
   function assetPaths(file) {
     return ["assets/audio/" + file, "../assets/audio/" + file, "./assets/audio/" + file];
@@ -218,6 +218,11 @@
 
     const doHtml = () => {
       playHtml(file, vol, rate, () => {
+        // The original purchase uses 0x26. Keep 0x27 as a web-only fallback.
+        if (id === "upgrade2") {
+          A.play("upgrade", o);
+          return;
+        }
         const synthKind = o.synth || id;
         const candidates = ["rotate", "click", "coin1", "coin5", "gem", "launch", "bomb", "ting"];
         if (candidates.indexOf(synthKind) >= 0 || candidates.indexOf(id) >= 0) {

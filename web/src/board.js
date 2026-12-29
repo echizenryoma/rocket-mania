@@ -585,6 +585,7 @@
       if (!this.canInteract()) return false;
       const t = this.cellAt(c, r);
       if (!t) return false;
+      this.game.timerStarted = true;
       t.rot = (t.rot + (dir < 0 ? 3 : 1)) % 4;
       // Exact smooth rotation offset from RocketMania.RWG 0x428340: ±PI/2 eased at 100 Hz.
       t.rotAngle = dir < 0 ? -Math.PI / 2 : Math.PI / 2;
@@ -717,10 +718,6 @@
         this.igniteTimer = 0;
         this.connectSoundPlayed = false;
         this.phase = "idle";
-      }
-      if (this.game.mode === "classic" && this.game.timeLeft < 20 && !this.game.dangerPlayed) {
-        this.game.dangerPlayed = true;
-        this.game.sfx("danger", { volume: 0.7 });
       }
     }
 
@@ -1036,6 +1033,7 @@
       // Note: Coins, clocks, gems, and bonus matches animate to their HUD targets
       // and apply their arrival effects (coinBox / +10s ice freeze / +1 match) on landing
       // (RocketMania.RWG 0x423270 & 0x424730).
+      this.game.timerStarted = true;
       this.game.onLaunch({
         rockets: n, fuse: burnSet.size, gained, coinCount, gemPoints,
         combo: this.combo, rows: launched.map((r) => r.row),
@@ -1096,7 +1094,7 @@
         }
       }
       this.fuseRow = litRows.length ? litRows[Math.floor(litRows.length / 2)] : -1;
-      this.game.sfx("fuse", { volume: 0.55 });
+      this.game.sfx("fuseShort", { volume: 0.55 });
       this.phase = "burning";
     }
 
@@ -1134,6 +1132,8 @@
       const b = this.burn;
       if (!b) return;
       const pendingN = b.launched || 0;
+      // RWG 0x425e30 dispatches one pitch per volley, capped at ID 0x22.
+      if (pendingN > 0) this.game.sfx("volley" + Math.min(5, pendingN), { volume: 0.65, force: true });
       // Safety net: launch any connected rocket not already triggered by a spark.
       if (b.pendingRockets && b.pendingRockets.size && this.igniteRocketRow) {
         for (const row of Array.from(b.pendingRockets.keys())) {

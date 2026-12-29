@@ -31,6 +31,8 @@
       this.rocketLevels = new Array(C.ROWS).fill(1);
       this.levelStats = null;
       this.dangerPlayed = false;
+      this.roosterPlayed = false;
+      this.timerStarted = true;
       this.ambientTimer = 2;
       this.sessionTime = 0;
       this.playerName = "Rocketeer";
@@ -66,6 +68,7 @@
       this.timeLeft = this.timeMax;
       this.freezeTime = 0;
       this.dangerPlayed = false;
+      this.roosterPlayed = false;
       this.levelClearTimer = 0;
       this.target = this.calcTarget();
       this.scoreAtLevelStart = 0;
@@ -73,6 +76,8 @@
       const settings = RM.Storage.getSettings();
       this.playerName = settings.playerName || "Rocketeer";
       this.board = new RM.Board(this);
+      // RWG 0x41b18a / 0x4283bd: wait for interaction on the tutorial board.
+      this.timerStarted = !this.board.openingHint || !!demo;
       this.board.setRocketLevels(this.rocketLevels);
       if (demo === "gameplay") this.setupDemo();
       this.fx.reset();
@@ -143,6 +148,8 @@
       this.levelStats = { fuse: 0, launched: 0, coins: 0, gems: 0, matches: 0, longest: 0, score: 0 };
       this.scoreAtLevelStart = this.score;
       this.dangerPlayed = false;
+      this.roosterPlayed = false;
+      this.timerStarted = true;
       if (this.board) {
         this.board.resetBoard();
         this.board.setRocketLevels(this.rocketLevels);
@@ -183,18 +190,9 @@
         if (this.levelClearTimer <= 0) { this.levelClear(); return; }
       }
 
-      if (this.modeCfg.timer && !this.levelComplete) {
-        if (this.freezeTime > 0) {
-          this.freezeTime = Math.max(0, this.freezeTime - dt);
-        } else {
-          this.timeLeft = Math.max(0, this.timeLeft - dt);
-          if (this.timeLeft <= 0) { this.gameOver("outOfTime"); return; }
-          if (this.timeLeft < 22 && !this.dangerPlayed) {
-            this.dangerPlayed = true;
-            this.sfx("danger", { volume: 0.7 });
-            this.toastKey("lowTime", "warn");
-          }
-        }
+      if (this.modeCfg.timer && this.timerStarted && !this.levelComplete) {
+        this.updateTimer(dt);
+        if (this.state === "gameover") return;
       }
 
       if (this.mode === "strategy" && this.matchCount <= 0 && this.board &&
@@ -238,12 +236,38 @@
       RM.Storage.addStats({ coins: v });
     }
 
+    updateTimer(dt) {
+      // RWG 0x426620: frozen ticks bypass the countdown and its warnings.
+      if (this.freezeTime > 0) {
+        this.freezeTime = Math.max(0, this.freezeTime - dt);
+        if (!this.freezeTime) this.sfx("ice", { volume: 0.72 });
+        return;
+      }
+      const previous = this.timeLeft;
+      this.timeLeft = Math.max(0, previous - dt);
+      const lit = t => Math.ceil(10 * t / this.timeMax);
+      if (lit(previous) > lit(this.timeLeft)) this.sfx("lantern", { volume: 0.55 });
+      if (!this.timeLeft) { this.gameOver("outOfTime"); return; }
+      if (this.timeLeft <= 10 && !this.roosterPlayed) {
+        this.roosterPlayed = true;
+        this.sfx("rooster", { volume: 0.7 });
+      }
+      if (this.timeLeft < this.timeMax * 0.1) {
+        if (!this.dangerPlayed) {
+          this.dangerPlayed = true;
+          this.toastKey("lowTime", "warn");
+        }
+        if (Math.floor(this.sessionTime - dt) !== Math.floor(this.sessionTime)) {
+          this.sfx("danger", { volume: 0.7 });
+        }
+      }
+    }
+
     addFreeze(seconds) {
       // RocketMania.RWG 0x424730: clock adds 1000 ticks (10s), stackable; shows
       // "Time Frozen!" only when remaining freeze < 6s (1000 - freeze > 400).
       const showMsg = this.freezeTime < 6;
       this.freezeTime += (seconds || C.CLOCK_FREEZE_SEC || 10);
-      this.sfx("tinkle", { volume: 0.55 });
       if (showMsg) {
         this.fx.floating(C.W / 2, 110, "+" + Math.round(seconds || 10) + "s", "#8be9ff", 18);
       }
@@ -256,7 +280,6 @@
       const overflow = (n || 0) - used;
       // RocketMania.RWG 0x423787 + 0x424f2e: 300 on touch + 500 on arrival when >= 20
       if (overflow > 0) this.addScore(Math.round(overflow * 800 * this.diff.mult));
-      this.sfx("match2", { volume: 0.6 });
     }
 
     onLaunch(res) {
@@ -273,9 +296,6 @@
         }
         // Note: Strategy bonus matches (n >= 3 -> n - 2) drop at finishBurn() via
         // board.awardBonusMatches() (0x425490 -> 0x42aa40 -> 0x428d10 -> 0x423e20).
-      }
-      if (this.mode === "arcade") {
-        this.sfx("crowd" + U.randInt(1, 3), { volume: 0.35 });
       }
       if (this.launchedThisLevel >= this.target && this.mode !== "strategy") {
         // Let the burn / settle finish before the transition.
@@ -299,7 +319,7 @@
           this.fx.floating(C.GRID.x + c * 42 + 21, C.GRID.y + r * 42 + 21, "+1 " + RM.I18N.t("bonusMatch").split(/[:：]/)[0], "#ffe27a", 12);
         }
       }
-      if (placed) this.sfx("match1", { volume: 0.6 });
+      if (placed) this.sfx("tinkle", { volume: 0.6 });
     }
 
     hintOnce(key) {

@@ -353,39 +353,25 @@
       const pct = Math.min(realPct, animPct);
       const ready = realPct >= 1 && animPct >= 1;
 
-      // Exact bar rect measured from load_02..06.png: (155, 407, 329, 17)
-      const bx = 155, by = 407, bw = 329, bh = 17;
-      ctx.save();
-      // Subtle stepped-corner recessed track
-      ctx.fillStyle = "rgba(186,154,104,0.85)";
-      ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
-      ctx.strokeStyle = "#8a5a24";
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(bx - 1, by - 1, bw + 2, bh + 2);
-
-      // Amber-gold gradient fill (matches load_02 -> load_04)
-      const fillW = Math.round(bw * pct);
-      if (fillW > 0) {
-        const bg = ctx.createLinearGradient(bx, 0, bx + bw, 0);
-        bg.addColorStop(0, "#c85814");
-        bg.addColorStop(0.5, "#e8a828");
-        bg.addColorStop(1, "#f2c842");
-        ctx.fillStyle = bg;
-        ctx.fillRect(bx, by, fillW, bh);
-
-        // Exact 16-pixel cosine-feathered leading edge from LoadingScreen::Draw (0x410bb0):
-        // alpha = cos(i * 0.0981746875) = cos(i * PI / 32) for i = 0..15
-        if (!ready) {
+      // RWG 0x410bb0: center both 370x52 sheets and reveal the filled one.
+      const empty = assets.get("loadingbarempty");
+      const full = assets.get("loadingbar");
+      const bx = 135, by = 390;
+      if (U.isImgValid(empty)) ctx.drawImage(empty, bx, by);
+      if (U.isImgValid(full) && (ready || U.isImgValid(empty))) {
+        if (ready) {
+          ctx.drawImage(full, bx, by);
+        } else {
+          const edge = Math.floor(20 + 332 * pct);
+          ctx.drawImage(full, 0, 0, edge, 52, bx, by, edge, 52);
+          ctx.save();
           for (let i = 0; i < 16; i++) {
-            const lx = bx + fillW + i;
-            if (lx >= bx + bw) break;
-            const a = Math.max(0, Math.cos(i * 0.0981746875));
-            ctx.fillStyle = "rgba(255,222,120," + (a * 0.85).toFixed(3) + ")";
-            ctx.fillRect(lx, by, 1, bh);
+            ctx.globalAlpha = Math.cos(i * Math.PI / 32);
+            ctx.drawImage(full, edge + i, 0, 1, 52, bx + edge + i, by, 1, 52);
           }
+          ctx.restore();
         }
       }
-      ctx.restore();
 
       // Exact "CLICK HERE TO PLAY!" button from 0x4104b0 & 0x4111b0:
       // centered at x=320, y=438 (0x1b6), h=26 (0x1a); normal #b40000, hover #eb7d05
@@ -594,6 +580,12 @@
       if (app.hintBubble && g.state === "playing" && !app.showPause && !app.modeIntro) {
         this.drawHintBubble(ctx, g, assets, app.hintBubble);
       }
+      const returning = app.dragonReturn;
+      if (returning && returning.tick < 100 && returning.x > -200) {
+        this.drawDragon(ctx, assets, returning.x + 15, returning.y + 25, 1, app.time, {
+          head: "talkinghead", aura: true, noBob: true, angle: 0,
+        });
+      }
       // Golden "Get Ready!" banner synced with get_ready_02.ogg (video1.mkv g_02.png, 0x41f540)
       if ((app.getReadyTimer || 0) > 0 && g.state === "playing" && !app.modeIntro && !app.showPause) {
         const gt = app.getReadyTimer;
@@ -692,33 +684,26 @@
       }
     }
 
-    sidebarDragonFrame() {
-      // Stays fully emerged (outofhole06) during gameplay (video1.mkv 00:35-00:37 strip.png).
-      return 5;
-    }
-
-    sidebarDragonOut() {
-      return 1;
-    }
-
     coinChestLevel(n) {
       // 0 coins = empty crate; then one plate per five banked coins.
       return n <= 0 ? 0 : n <= 5 ? 1 : n <= 10 ? 2 : n <= 15 ? 3 : 4;
     }
 
     drawSidebarDragon(ctx, assets) {
-      // Exact RocketMania.RWG TalkingHead::Update (0x004166b0) & video1.mkv 00:35-00:37:
-      // Dragon stays permanently out (outofhole06) and NEVER retracts/disappears during gameplay;
-      // gentle Lissajous sway: x uses sin((tick + 0x1bb) * 0.02), y uses sin(tick / 36).
+      // RWG 0x416e50 / 0x416d50: wait 100 ticks, then advance 12 units
+      // per tick through six 100-unit frames before drawing the talking head.
+      const returning = this.app.dragonReturn;
+      const frame = returning ? Math.min(5, Math.floor(Math.max(0, returning.tick - 100) * 12 / 100)) : 5;
+      const img = assets.get("outofhole0" + (frame + 1));
+      if (U.isImgValid(img)) U.drawImageSafe(ctx, img, 12, 323, 104, 102);
+      else {
+        ctx.fillStyle = "rgba(4,12,10,.85)";
+        ctx.beginPath(); ctx.arc(64, 374, 44, 0, Math.PI * 2); ctx.fill();
+      }
+      if (returning) return;
       const tick = this.app.time * 100;
       const sway = Math.sin((tick + 0x1bb) * 0.02);
       const bob = Math.sin(tick * 0.027777777777777776);
-      const img = assets.get("outofhole06");
-      if (U.isImgValid(img)) U.drawImageSafe(ctx, img, 13, 329, 104, 102);
-      else {
-        ctx.fillStyle = "rgba(4,12,10,.85)";
-        ctx.beginPath(); ctx.arc(65, 380, 44, 0, Math.PI * 2); ctx.fill();
-      }
       const head = assets.get("talkinghead");
       if (!U.isImgValid(head)) return;
       const hh = 134;
@@ -1123,16 +1108,13 @@
       const tx = C.GRID.x + hint.c * ts;
       const ty = C.GRID.y + hint.r * ts;
       const tcx = tx + ts / 2, tcy = ty + ts / 2;
-      const fade = U.clamp((hint.t || 0) / 0.3, 0, 1);
-
       ctx.save();
-      ctx.globalAlpha = fade;
 
       // Pulsing highlight on the target tile
       const hp = assets.get("hintonpiece");
       if (U.isImgValid(hp)) {
         ctx.save();
-        ctx.globalAlpha = fade * (0.68 + 0.28 * Math.sin(this.app.time * 6));
+        ctx.globalAlpha = 0.68 + 0.28 * Math.sin(this.app.time * 6);
         U.drawImageSafe(ctx, hp, tx, ty, ts, ts);
         ctx.restore();
       } else {
@@ -1199,10 +1181,6 @@
       ctx.moveTo(10, 24); ctx.lineTo(4, 15); ctx.lineTo(17, 17); ctx.closePath(); ctx.fill();
       ctx.restore();
 
-      // Floating dragon peeking from the left side of the bubble (matching t16_03.png)
-      this.drawDragon(ctx, assets, Math.max(126, bx - 108), by + 12, 0.72, this.app.time, {
-        head: "talkinghead", aura: true, talking: (this.app.dragonTalkUntil || 0) > this.app.time,
-      });
       ctx.restore();
     }
 

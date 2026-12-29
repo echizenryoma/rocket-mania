@@ -1,5 +1,30 @@
 [
   {
+    "name": "Arial10.png",
+    "w": 1289,
+    "h": 15
+  },
+  {
+    "name": "Arial10Bold.png",
+    "w": 649,
+    "h": 15
+  },
+  {
+    "name": "Arial8.png",
+    "w": 528,
+    "h": 14
+  },
+  {
+    "name": "Arial8Bold.png",
+    "w": 589,
+    "h": 14
+  },
+  {
+    "name": "ArialBlack10.png",
+    "w": 1625,
+    "h": 18
+  },
+  {
     "name": "bigpinkstar.png",
     "w": 32,
     "h": 32
@@ -125,6 +150,26 @@
     "h": 38
   },
   {
+    "name": "DomoAregato11Bold.png",
+    "w": 753,
+    "h": 19
+  },
+  {
+    "name": "DomoAregato14Bold.png",
+    "w": 920,
+    "h": 24
+  },
+  {
+    "name": "DomoAregato22Bold.png",
+    "w": 1359,
+    "h": 37
+  },
+  {
+    "name": "DomoAregato36Bold.png",
+    "w": 2133,
+    "h": 61
+  },
+  {
     "name": "dust.png",
     "w": 126,
     "h": 84
@@ -173,6 +218,26 @@
     "name": "fireworksrotate1_glow.png",
     "w": 1280,
     "h": 128
+  },
+  {
+    "name": "flame.png",
+    "w": 24,
+    "h": 40
+  },
+  {
+    "name": "fontbig.png",
+    "w": 3059,
+    "h": 57
+  },
+  {
+    "name": "fontsmall.png",
+    "w": 1610,
+    "h": 30
+  },
+  {
+    "name": "garamondfonttinyX.png",
+    "w": 1160,
+    "h": 17
   },
   {
     "name": "gem01.png",
@@ -325,6 +390,16 @@
     "h": 8
   },
   {
+    "name": "loadingbar.png",
+    "w": 370,
+    "h": 52
+  },
+  {
+    "name": "loadingbarempty.png",
+    "w": 370,
+    "h": 52
+  },
+  {
     "name": "loadinggraphic.png",
     "w": 640,
     "h": 480
@@ -353,6 +428,11 @@
     "name": "multi.png",
     "w": 90,
     "h": 90
+  },
+  {
+    "name": "MyriadCondensedWeb11.png",
+    "w": 982,
+    "h": 17
   },
   {
     "name": "nightsky.png",
@@ -565,6 +645,11 @@
     "h": 294
   },
   {
+    "name": "ShowcardGothic22.png",
+    "w": 1479,
+    "h": 29
+  },
+  {
     "name": "sliderthumb.png",
     "w": 24,
     "h": 24
@@ -618,6 +703,16 @@
     "name": "torch.png",
     "w": 126,
     "h": 126
+  },
+  {
+    "name": "Verdana12Bold.png",
+    "w": 1757,
+    "h": 19
+  },
+  {
+    "name": "Verdana18Bold.png",
+    "w": 1351,
+    "h": 29
   },
   {
     "name": "waitbar.png",

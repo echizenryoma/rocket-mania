@@ -7,11 +7,10 @@ Merges PopCap dual-channel images (RGB color + grayscale _name mask) into
 from __future__ import annotations
 
 import json
-import math
 import shutil
 from pathlib import Path
 
-from PIL import Image, ImageFilter
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[3]
 SRC = ROOT / "source" / "images"
@@ -31,28 +30,25 @@ def color_source(name: str) -> Path | None:
     return None
 
 
-def apply_mask(gray: Image.Image, cutoff: float = 0.0) -> Image.Image:
-    """Turn an 8-bit grayscale mask into a soft alpha channel."""
-    a = gray.convert("L")
-    if cutoff > 0:
-        a = a.point(lambda v: 0 if v < cutoff else min(255, int((v - cutoff) / (255 - cutoff) * 255)))
-    return a
-
-
 def compose(name: str, notes: list[str]) -> bool:
     src = color_source(name)
-    mask_path = SRC / f"_{name}.gif"
-    if not src:
+    mask_path = color_source("_" + name)
+    if not src and not mask_path:
         return False
-    img = load_rgba(src)
-    if mask_path.exists():
-        mask = Image.open(mask_path).convert("L").resize(img.size, Image.LANCZOS)
-        img.putalpha(mask)
-        notes.append(f"{name}: {src.name} + {mask_path.name} -> RGBA")
+    if src:
+        img = load_rgba(src)
     else:
-        # Keep already-transparent sources, otherwise store opaque.
-        if src.suffix.lower() == ".gif":
-            img = img.convert("RGBA")
+        # Mask-only glyph sheets and flame use a white base for runtime tinting.
+        with Image.open(mask_path) as mask:
+            img = Image.new("RGBA", mask.size, "white")
+    if mask_path:
+        with Image.open(mask_path) as mask:
+            if mask.size != img.size:
+                raise ValueError(f"Mask dimensions differ for {name}")
+            img.putalpha(mask.convert("L"))
+        base = src.name if src else "white"
+        notes.append(f"{name}: {base} + {mask_path.name} -> RGBA")
+    else:
         notes.append(f"{name}: {src.name} (no mask)")
     img.save(OUT / f"{name}.png")
     return True
@@ -130,39 +126,20 @@ def flame_strip(notes: list[str]) -> None:
     notes.append("matchflame.png: black-key -> soft alpha (10 frames x 50x60)")
 
 
-def lantern_on(notes: list[str]) -> None:
-    img = load_rgba(SRC / "lanternon.jpg")
-    rgb = img.convert("RGB")
-    # A lantern is a compact rectangle on black; threshold preserves soft edges.
-    a = rgb.convert("L").point(lambda v: 0 if v < 18 else min(255, int((v - 18) / 237 * 255)))
-    img.putalpha(a)
-    img.save(OUT / "lanternon.png")
-    notes.append("lanternon.png: luminance alpha (no native mask)")
-
-
-def make_icon_fallback() -> None:
-    """A tiny generated icon sheet is not needed; keep the manifest deterministic."""
-
-
 def main() -> None:
     notes: list[str] = []
-    skip = {
-        "fontbig", "fontsmall", "_Arial10", "_Arial10Bold", "_Arial8", "_Arial8Bold",
-        "_ArialBlack10", "_DomoAregato11Bold", "_DomoAregato14Bold",
-        "_DomoAregato22Bold", "_DomoAregato36Bold", "_MyriadCondensedWeb11",
-        "_ShowcardGothic22", "_Verdana12Bold", "_Verdana18Bold",
-        "DomoAregato22Bold", "DomoAregato36Bold", "fontbig", "fontsmall",
-        "loadingbar", "loadingbarempty",
-    }
-    bases = set()
-    for p in SRC.iterdir():
-        if p.stem.startswith("_"):
-            continue
-        bases.add(p.stem)
+    bases = {p.stem.removeprefix("_") for p in SRC.iterdir()
+             if p.suffix.lower() in {".png", ".jpg", ".gif"}}
     for name in sorted(bases):
-        if name in skip:
-            continue
-        compose(name, notes)
+        if not compose(name, notes):
+            raise FileNotFoundError(name)
+
+    # Original glyph rectangles and spacing accompany the bitmap font sheets.
+    fonts = OUT.parent / "fonts"
+    fonts.mkdir(exist_ok=True)
+    for metrics in sorted((SRC.parent / "data").glob("*.txt")):
+        if metrics.stem == "levelfont" or b"LayerSetImage " in metrics.read_bytes():
+            shutil.copyfile(metrics, fonts / metrics.name)
 
     # Glow / additive sprites whose source has a black background.
     for name, tint, gamma in [
@@ -176,7 +153,6 @@ def main() -> None:
     ]:
         if (SRC / name).exists():
             glowify(name, tint, gamma, notes)
-    lantern_on(notes)
     flame_strip(notes)
     tint_pipes(notes)
 
@@ -189,6 +165,14 @@ def main() -> None:
         json.dumps(manifest, indent=2), encoding="utf-8"
     )
     (OUT.parent / "ASSET_BUILD_NOTES.txt").write_text("\n".join(notes), encoding="utf-8")
+    # Windows uses a junction. A plain Git checkout has two tracked directories.
+    runtime = OUT.parent.parent / "web/assets"
+    if runtime.is_dir() and not runtime.samefile(OUT.parent):
+        for path in [*OUT.glob("*.png"), *fonts.glob("*.txt"),
+                     OUT.parent / "images_manifest.json", OUT.parent / "ASSET_BUILD_NOTES.txt"]:
+            dest = runtime / path.relative_to(OUT.parent)
+            dest.parent.mkdir(exist_ok=True, parents=True)
+            shutil.copyfile(path, dest)
     print(f"built {len(manifest)} images -> {OUT}")
     print("\n".join(notes[-12:]))
 

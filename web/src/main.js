@@ -154,8 +154,6 @@
             } else if (uiProbe === "dragon") {
               this.startGame("classic", "easy");
               this.game.coinBox = 22;
-              this.ui.sidebarDragonOut = () => 1;
-              this.ui.sidebarDragonFrame = () => 5;
             } else if (uiProbe === "strategy") {
               this.startGame("strategy", "easy");
               const bd = this.game.board;
@@ -181,7 +179,7 @@
             } else if (uiProbe === "hint") {
               this.startGame("classic", "easy", false, { noIntro: true });
               const bd = this.game.board;
-              if (bd.openingHint) this.hintBubble = { ...bd.openingHint, t: 1.0 };
+              if (bd.openingHint) this.beginTileHint(bd.openingHint);
             } else if (uiProbe === "name") {
               RM.Shell.promptName({ score: 186420, rankKey: "rankPerformer" }, () => {});
             }
@@ -290,11 +288,36 @@
       }
       this.firstHintDone[mode] = true;
       if (found) {
-        this.hintBubble = found;
-        this.playDragonVoice("voiceClickTile", 5.11);
+        this.beginTileHint(found);
         return true;
       }
       return false;
+    }
+
+    beginTileHint(cell) {
+      this.hintBubble = { c: cell.c, r: cell.r };
+      // Keep the return independent of the bubble: an early turn dismisses
+      // the text, but the original board still counts down to voice 0x36.
+      this.dragonReturn = { elapsed: 0, tick: 0, x: 420, y: 80, vx: 0, vy: 0 };
+    }
+
+    updateDragonReturn(dt) {
+      const d = this.dragonReturn;
+      if (!d) return;
+      d.elapsed += dt;
+      const ticks = Math.min(150, Math.floor(d.elapsed * 100 + 1e-8));
+      // RWG 0x416520 and 0x4166b0: damped motion toward (-200, 100).
+      while (d.tick < ticks) {
+        d.tick++;
+        d.vx = (d.vx + (-200 - d.x) * 0.0025) * 0.94;
+        d.vy = (d.vy + (100 - d.y) * 0.0025) * 0.94;
+        d.x += d.vx;
+        d.y += d.vy;
+      }
+      if (d.tick === 150) {
+        this.dragonReturn = null;
+        this.playDragonVoice("voiceClickTile", 5.11);
+      }
     }
 
     startUpgradeSequence(plan, onDone) {
@@ -451,6 +474,9 @@
         launchedThisLevel: g.launchedThisLevel,
         coinBox: g.coinBox,
         timeLeft: g.timeLeft,
+        timerStarted: g.timerStarted,
+        freezeTime: g.freezeTime,
+        roosterPlayed: g.roosterPlayed,
         timeMax: g.timeMax,
         matchCount: g.matchCount,
         rockets,
@@ -485,6 +511,9 @@
       g.coinBox = sv.coinBox || 0;
       if (sv.timeMax) g.timeMax = sv.timeMax;
       if (sv.timeLeft != null) g.timeLeft = sv.timeLeft;
+      g.timerStarted = sv.timerStarted !== false;
+      g.freezeTime = sv.freezeTime || 0;
+      g.roosterPlayed = !!sv.roosterPlayed;
       if (sv.matchCount != null) g.matchCount = sv.matchCount;
       if (b && Array.isArray(sv.grid)) {
         for (let r = 0; r < b.rows; r++) {
@@ -519,6 +548,8 @@
       this.showPause = false;
       this.modeIntro = null;
       this.hintBubble = null;
+      this.dragonReturn = null;
+      this.getReadyTimer = 0;
       this.firstHintDone = this.firstHintDone || {};
       this.levelResult = null;
       this.overResult = null;
@@ -528,6 +559,7 @@
       if (!demo && !noIntro && !this.isVerify && !this.isSelftest()) {
         const skip = (RM.Storage.getSettings().skipModeIntro || {})[mode];
         if (!skip) {
+          RM.Audio.play("hint", { volume: 0.65 });
           this.modeIntro = { mode, t: 0, dontShow: false };
           this.game.paused = true;
         } else {
@@ -759,6 +791,8 @@
       if (result && result.qualified) this.playDragonVoice("voiceNewHighScore", 2.02);
       else if (result && result.reasonKey === "outOfTime") this.playDragonVoice("voiceOutOfTime", 1.48);
       else this.playDragonVoice("voiceGameOver", 1.06);
+      // RWG 0x426d8c -> 0x40c50a: final rank follows the end-of-game cue.
+      this.finalRankAt = this.dragonTalkUntil + 0.15;
       if (result.qualified && !this.isVerify && !this.namePrompted) {
         this.namePrompted = true;
         setTimeout(() => {
@@ -780,6 +814,7 @@
 
     showHighScores(tab) {
       this.highscoreTab = tab || "classic";
+      this.playDragonVoice("voiceHighScores", 2.37);
       this.state = "highscores";
       this.game.state = "highscores";
       try { this.ui.refreshHighScores(this.highscoreTab); } catch (e) {}
@@ -1020,6 +1055,7 @@
             const afterUpgrade = () => {
               const skipCoin = (RM.Storage.getSettings().skipModeIntro || {}).coinUpgrade;
               if (g.level === 2 && g.modeCfg && g.modeCfg.coins && !skipCoin && !this.isVerify && !this.isSelftest()) {
+                RM.Audio.play("hint", { volume: 0.65 });
                 this.modeIntro = { mode: "coinUpgrade", t: 0, dontShow: false };
                 this.game.paused = true;
               } else {
@@ -1101,7 +1137,7 @@
         } else if (this.state === "playing" && this.modeIntro) {
           this.modeIntro.t += dt;
         } else if (this.state === "playing" && !this.showPause) {
-          if (this.hintBubble) this.hintBubble.t += dt;
+          this.updateDragonReturn(dt);
           if (this.getReadyTimer > 0) this.getReadyTimer = Math.max(0, this.getReadyTimer - dt);
           this.game.update(dt);
         } else if (this.state === "levelclear") {
@@ -1110,6 +1146,10 @@
           this.updateUpgradeAnim(dt);
         } else {
           this.fx.update(dt);
+          if (this.state === "gameover" && this.finalRankAt && this.time >= this.finalRankAt) {
+            this.finalRankAt = 0;
+            this.playDragonVoice("voiceFinalRank", 2.08);
+          }
           if (this.state === "menu" || this.state === "levelup" || this.state === "gameover" || this.state === "highscores") {
             this.menuFireworkTimer -= dt;
             if (this.menuFireworkTimer <= 0) {
