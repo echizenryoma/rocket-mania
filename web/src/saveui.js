@@ -19,7 +19,7 @@
   S.init = function (app) {
     S.app = app;
     const ids = [
-      "langSelect", "langChips", "musicRange", "sfxRange", "musicValue", "sfxValue",
+      "musicRange", "sfxRange", "musicValue", "sfxValue",
       "muteCheck", "fullscreenCheck", "statsBox", "btnExport", "btnImport", "btnReset",
       "btnEaster", "btnSound", "btnHelp", "btnSettings", "btnFullscreen", "brand",
       "settingsModal", "helpModal", "aboutModal", "easterModal", "confirmModal", "nameModal",
@@ -30,7 +30,6 @@
     ];
     for (const id of ids) S.els[id] = $(id);
 
-    buildLanguages();
     bind();
     S.syncLanguage();
     S.syncSound();
@@ -39,36 +38,9 @@
     S.updateDock();
   };
 
-  function buildLanguages() {
-    const sel = S.els.langSelect;
-    const chips = S.els.langChips;
-    sel.innerHTML = "";
-    chips.innerHTML = "";
-    for (const l of RM.I18N.LANGS) {
-      const o = document.createElement("option");
-      o.value = l.id;
-      o.textContent = l.label;
-      sel.appendChild(o);
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "chip";
-      b.dataset.lang = l.id;
-      b.textContent = l.label;
-      b.addEventListener("click", () => {
-        S.app.setLanguage(l.id);
-        S.syncLanguage();
-      });
-      chips.appendChild(b);
-    }
-  }
-
   function bind() {
     const e = S.els;
 
-    e.langSelect.addEventListener("change", () => {
-      S.app.setLanguage(e.langSelect.value);
-      S.syncLanguage();
-    });
     e.btnSound.addEventListener("click", () => S.app.toggleMute());
     e.btnHelp.addEventListener("click", () => S.app.openHelp());
     e.btnSettings.addEventListener("click", () => S.app.openSettings());
@@ -217,7 +189,6 @@
 
   function applyImportedSettings() {
     const s = RM.Storage.getSettings();
-    S.app.setLanguage(s.lang || RM.I18N.lang);
     RM.Audio.setMusicVolume(s.music);
     RM.Audio.setSfxVolume(s.sfx);
     RM.Audio.setMuted(!!s.muted);
@@ -234,12 +205,6 @@
 
   S.syncLanguage = function () {
     const lang = RM.I18N.lang;
-    if (S.els.langSelect) S.els.langSelect.value = lang;
-    if (S.els.langChips) {
-      S.els.langChips.querySelectorAll(".chip").forEach((c) => {
-        c.classList.toggle("active", c.dataset.lang === lang);
-      });
-    }
     document.querySelectorAll("[data-i18n]").forEach((el) => {
       const key = el.getAttribute("data-i18n");
       if (key && !el.dataset.i18nDynamic) el.textContent = t(key);

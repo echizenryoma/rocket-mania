@@ -102,6 +102,19 @@
 
   U.text = function (ctx, str, x, y, opt) {
     const o = opt || {};
+    // Bitmap-font path: render with the original Sexy::Font atlas (pixel-perfect).
+    if (o.bf && RM.BF) {
+      RM.BF.draw(ctx, o.bf, str, x, y, {
+        align: o.align,
+        color: o.color || o.fill || "#ffffff",
+        shadow: o.shadow,
+        shadowX: o.shadowX,
+        shadowY: o.shadowY,
+        scale: o.scale,
+        alpha: o.alpha,
+      });
+      return;
+    }
     ctx.save();
     ctx.font = o.font || "16px Georgia, serif";
     ctx.textAlign = o.align || "left";
@@ -121,13 +134,16 @@
     ctx.restore();
   };
 
-  U.wrapText = function (ctx, str, maxWidth) {
+  U.wrapText = function (ctx, str, maxWidth, opt) {
+    const o = opt || {};
+    const useBF = o.bf && RM.BF;
+    const measure = (s) => (useBF ? RM.BF.measure(o.bf, s) : ctx.measureText(s).width);
     const words = String(str).split(/\s+/);
     const lines = [];
     let line = "";
     for (const word of words) {
       const test = line ? line + " " + word : word;
-      if (ctx.measureText(test).width > maxWidth && line) {
+      if (measure(test) > maxWidth && line) {
         lines.push(line);
         line = word;
       } else {
@@ -141,8 +157,8 @@
   U.paragraph = function (ctx, str, x, y, maxWidth, lineHeight, opt) {
     const o = Object.assign({ font: "16px Georgia, serif", fill: "#f6e7c1" }, opt || {});
     ctx.save();
-    ctx.font = o.font;
-    const lines = U.wrapText(ctx, str, maxWidth);
+    if (!o.bf) ctx.font = o.font;
+    const lines = U.wrapText(ctx, str, maxWidth, o);
     for (let i = 0; i < lines.length; i++) {
       U.text(ctx, lines[i], x, y + i * lineHeight, o);
     }

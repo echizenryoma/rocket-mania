@@ -252,9 +252,11 @@ The 1:1 sound-key table lives in `web/src/config.js` (`SOUND_MAP`).
 * The original encrypted save blobs were not decrypted; the web port uses its own namespaced JSON
   save architecture.
 * The original Reflexive wrapper registration path and online services are intentionally not ported.
-* No native disassembler provider (Hopper/Ghidra/IDA/Kuna) is configured, so no pseudocode,
-  decompiled level-generation function, or runtime observation is claimed. REA portable Evidence is
-  limited to PE identity, sections, imports, resources, exports, certificates and load config.
+* At the time of writing, no native disassembler provider was configured, so the early sections
+  claim no pseudocode or runtime observation; REA Evidence was limited to PE identity, sections,
+  imports, resources, exports, certificates and load config. (A Ghidra 12.2 pass was configured
+  later on 2026-12-21 — see §12 — and the 2026-12-31 fidelity pass in §27 adds further decompiled
+  facts. No native execution trace was taken at any point.)
 * The port is a fan-made technical tribute; original game © 2003 PopCap Games / Nuclide Games.
 
 ## 11. grill-with-docs audit
@@ -477,3 +479,68 @@ Decompiled from `source/RocketMania.RWG` (`0x00401010`, `0x00402070`, `0x0040153
   - **`tick 0x37` (`0.55 s`)**: plays **`0x1a` = `rocket_being_bought_02.ogg`** (`rocketBuy`) + sparkle burst. On the **5th coin (`i === 4`)**, bumps `rocketLevels[r] += 1` (`0x0042add0`) and plays **`0x26` = `magic_rocket_upgraded_03.ogg`** (`upgrade2`).
   - **`tick 0x38..0x55` (`0.55..0.85 s`)**: additive `rocket-glow_glow` flash behind the upgraded rocket.
 - **Web Port Status**: **Restored** in [`config.js`](../web/src/config.js) (`rocketBuy`), [`audio.js`](../web/src/audio.js) (`CORE` preload), [`i18n.js`](../web/src/i18n.js) (6-language), [`game.js`](../web/src/game.js) (`planRocketUpgrades()`), [`ui.js`](../web/src/ui.js) (`drawUpgrading()`), and [`main.js`](../web/src/main.js) (`startUpgradeSequence()` / `updateUpgradeAnim()` / `?atb_ui=upgrade`).
+
+## 27. Bitmap-Font Atlases, Cursors & Sidebar Fidelity Pass (2026-12-31)
+
+### 27.1 Sexy::Font rendering semantics (loader `FUN_0042b9b0`)
+
+Exactly 12 font atlases are loaded by game code; `RM.Config.FONT_IMAGES` is
+restricted to those 12 and every UI string renders through them
+(`web/src/bitmap_font.js` + generated `font_data.js`). Recovered semantics:
+
+* Atlas layout: `RectList` is a single row of glyph cells; `OffsetList` holds
+  per-glyph `(dx, dy)` with `dy` always 0; `WidthList` is the pen advance.
+  Space is advance-only. A zero-width rect skips the blit but keeps the
+  advance. Kerning is a lookahead pair adjustment.
+* Vertical anchor: `cell_top = baseline − ascent`; `BF.draw`'s y is the
+  baseline, with optional alpha/shadow/color/align.
+* Runtime plumbing: the font table lives in the app struct via `this+0x4dc`;
+  the image pool is a sub-struct at `+0x5a4` (slot stride 4):
+  `0x5b4 = Arial8Bold` … `0x5e0 = MyriadCondensedWeb11`.
+* Per-font ascent / space / kerning: DomoAregato 11/14/22/36 → ascent
+  13/17/27/44; Arial8/8Bold ascent 11; Arial10/10Bold ascent 12;
+  Verdana12/18Bold ascent 16/24 (no kerning); ShowcardGothic22 ascent 23
+  (no kerning; backtick is zero-width advance-only); MyriadCondensedWeb11
+  ascent 13.
+* Tinting: 10 atlases are white and tintable via an offscreen `source-in`
+  cache per font+color. DomoAregato22Bold/36Bold carry baked fire gradients
+  and are drawn as-is.
+
+### 27.2 Cursor artwork
+
+See [`asset_parity.md`](asset_parity.md) §"Wired original artwork". Summary:
+the four `cursor_*.png` names sit in the loader table at `0x4e6a80`
+(FUN_0042b7d0, `images/` prefix); the only `CreateCursor` sites
+(`0x46d80f`/`0x46d82f` inside `FUN_0046d0d0`) build two embedded 32x32 hand
+cursors with hotspots (11,4) and (15,10) stored at app+0x41c/app+0x420;
+`WM_SETCURSOR` routes through `FUN_0046a005` to vtable slot +0x20
+(unresolved). The PNG→CSS-role mapping is a documented judgment call.
+
+### 27.3 Binary-exact sidebar (`Sexy::Draw`, digit loop @`0x41fd6e`)
+
+* Score: digits only, no thousands commas, DomoAregato14Bold `#c00a0a`
+  (the `0xde` red-channel ambiguity is documented; 0xc0 chosen), baseline
+  y=98, right-to-left on a fixed 13px pen, rightmost digit starting at
+  `x = 101 − trunc((8 − len) * 13 / 2)`. Red flash `#ff1414` belongs to the
+  gameover states.
+* Level line: `sprintf("Level  %d")` @`0x41fdf5` (TWO spaces), Arial8Bold
+  `#ffff80` alpha 200/255 at (64,130) — drawn only when mode !== "strategy".
+* Mode line: `"%s %s"` @`0x41ffbd` (ONE space), Arial8Bold alpha 180/255 at
+  y=138 in strategy, else alpha 160/255 at y=146.
+* Counter: a single gold DomoAregato11Bold digit `#eeb122`, right-aligned at
+  x=34, baseline y=193 (all modes). Strategy additionally overlays
+  `matchesleft.png` (128x44, torch + "left" baked) at (0,160,128,44) over
+  column.png's rocket band.
+* Sidebar banner labels (Options/Pause/Quit) are baked into `column.png`;
+  the port registers bare hit regions and swaps in the 107x35
+  `*roll`/`*press` art on hover/press at (10,209)/(10,245)/(10,440).
+
+### 27.4 Verification
+
+* `web/selftest.html` full pass via `analysis/_run_selftest.mjs` (real-time
+  CDP; virtual time starves rAF): 145 manifest PNGs decode at source
+  dimensions; classic/arcade/strategy chains green.
+* Visual captures: `snapshots/sidebar_compare_*.png` (original vs port),
+  `snapshots/sidebar_hover_press_compare.png`,
+  `snapshots/overlay_test_*.png`, `snapshots/hint_bubble_port.png`
+  (original `hintbubble.png` + `hintonpiece.png` pulse highlight).

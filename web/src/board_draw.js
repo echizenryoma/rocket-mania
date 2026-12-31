@@ -132,23 +132,19 @@
       // Exact RocketMania.RWG 0x4290b0:
       // value = floor(count * 5 * diffMult), hue = min(255, count * 5) -> HSL(h*360/255, 100%, 50%),
       // x = colToX(-1) - 30 = 178, y = rowToY(row) + 28 = 106 + row * 42.
+      // Engine font is DomoAregato14Bold (tintable) filled with the running HSL
+      // colour and NO stroke outline (0x4290b0 draws the atlas blit directly).
       if (alpha <= 0.01 || count <= 0 || row < 0) return;
       const mult = (this.game.diff && this.game.diff.mult) || 1;
       const val = Math.trunc(count * 5 * mult);
       const hue = (Math.min(255, count * 5) / 255) * 360;
       const x = C.GRID.x - this.tile - 30;
       const y = C.GRID.y + row * this.tile + 28;
-      ctx.save();
-      ctx.globalAlpha = U.clamp(alpha, 0, 1);
-      ctx.font = "bold 20px 'Trebuchet MS', system-ui, sans-serif";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "alphabetic";
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = "rgba(8, 6, 4, 0.85)";
-      ctx.strokeText(String(val), x, y);
-      ctx.fillStyle = "hsl(" + hue.toFixed(1) + ", 100%, 52%)";
-      ctx.fillText(String(val), x, y);
-      ctx.restore();
+      U.text(ctx, String(val), x, y, {
+        bf: "DomoAregato14Bold",
+        color: "hsl(" + hue.toFixed(1) + ", 100%, 50%)",
+        alpha: U.clamp(alpha, 0, 1),
+      });
     },
 
     drawFuseScores(ctx) {

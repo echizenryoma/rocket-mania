@@ -182,8 +182,6 @@
       crowd1: "crowd_applause_01",
       crowd2: "crowd_applause_02",
       crowd3: "crowd_applause_04",
-      ooh1: "crowd_oohs_05",
-      ooh2: "crowd_oohs_11",
       ooh04c: "crowd_oohs_04c",
       ooh05: "crowd_oohs_05",
       ooh07b: "crowd_oohs_07b",
@@ -230,6 +228,8 @@
     IMAGES: [
       "loadinggraphic", "loadingbarempty", "loadingbar",
       "nightsky", "daysky", "selectback", "RankBackground", "halloffame03", "column",
+      "matchesleft",
+      "optionroll", "optionpress", "pauseroll", "pausepress", "quitroll", "quitpress",
       "tile2", "ground", "city", "poleleft", "poleright", "dialog", "dialogbutton", "darkbutton",
       "checkboxes", "slidertrack", "sliderthumb", "editbox", "wire", "jar", "sun",
       "help0", "help1", "help2", "help3", "help4", "help5", "help6", "help7", "help8", "hintbubble",
@@ -247,5 +247,30 @@
       "pipes_shadow", "outofhole01", "outofhole02", "outofhole03", "outofhole04",
       "outofhole05", "outofhole06",
     ],
+    // Original Sexy::Font atlas strips (paths under assets/images). Loaded
+    // alongside IMAGES; rendered pixel-perfect by src/bitmap_font.js. These are
+    // the 12 fonts the engine loads at runtime slots 0x5b4..0x5e0 (see
+    // analysis/build_font_data.py); ArialBlack10/levelfont/garamondfonttiny are
+    // NOT loaded by the game and are intentionally absent.
+    FONT_IMAGES: [
+      "Arial8", "Arial8Bold", "Arial10", "Arial10Bold",
+      "Verdana12Bold", "Verdana18Bold", "ShowcardGothic22",
+      "DomoAregato11Bold", "DomoAregato14Bold", "DomoAregato22Bold",
+      "DomoAregato36Bold", "MyriadCondensedWeb11",
+    ],
+    // Original Win32 cursor artwork. REA: FUN_0042b9b0 (0x42b9b0) loads the
+    // four cursor_*.png names (table @0x4e6a80, loader FUN_0042b7d0) into the
+    // image pool; the framework shows widget-hover cursors from WM_SETCURSOR
+    // (WndProc FUN_0046a005 -> app vtable+0x20) using two embedded 32x32 hand
+    // cursors built by CreateCursor in FUN_0046d0d0 with hotspots (11,4) and
+    // (15,10). The PNG hotspots below are the measured tip pixels of each
+    // source image: pointer 54x54 tip (27,26); hand 58x58 fingertip (26,25);
+    // dragging 37x37 palm-top (17,10); text 9x21 I-beam top (4,0).
+    CURSORS: {
+      pointer: 'url("assets/images/cursor_pointer.png") 27 26, auto',
+      hand: 'url("assets/images/cursor_hand.png") 26 25, pointer',
+      dragging: 'url("assets/images/cursor_dragging.png") 17 10, grabbing',
+      text: 'url("assets/images/cursor_text.png") 4 0, text',
+    },
   };
 })();

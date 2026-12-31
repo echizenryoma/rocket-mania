@@ -39,8 +39,58 @@ library to 145 PNGs. Original font metrics are in `assets/fonts/`.
 
 The game preloads 101 images. The loading screen uses both original
 bar images at (135, 390). RWG 0x410bb0 clips the fill at 20 + 332 times
-progress and fades its leading 16 pixels. The UI still uses browser text. Asset coverage alone does not establish
-equivalent rendering or prove that every exported file appears in play.
+progress and fades its leading 16 pixels. All UI text is now rendered with
+the original Sexy::Font bitmap atlases (12 fonts, `web/src/bitmap_font.js`
++ `font_data.js`); browser-font rendering survives only in the documented
+CSS fallbacks (`styles.css` ~335/~352/~433) and `main.js renderFallback`.
+Asset coverage alone does not establish equivalent rendering or prove that
+every exported file appears in play.
+
+## Wired original artwork (2026-12 fidelity pass)
+
+- **Cursors.** The four `cursor_*.png` images (pointer 54x54, hand 58x58,
+  dragging 37x37, text 9x21) are wired through CSS `url()` with measured
+  hotspot pixels (`RM.Config.CURSORS`, `main.js updateCursor`,
+  `styles.css` button/input sites). REA evidence: the loader table at
+  `0x4e6a80` (FUN_0042b7d0) loads the four names into the image pool; the
+  only `CreateCursor` sites (`0x46d80f`/`0x46d82f` inside app init
+  FUN_0046d0d0) build two embedded 32x32 hand cursors with hotspots
+  (11,4) and (15,10), stored at app+0x41c/app+0x420; `WM_SETCURSOR` is
+  routed through FUN_0046a005 to vtable slot +0x20, which was not
+  resolved. Mapping PNG roles to hover/drag/text states is therefore a
+  documented judgment call, not a traced behavior.
+- **Sidebar banner roll/press.** `optionroll/optionpress`,
+  `pauseroll/pausepress`, `quitroll/quitpress` (107x35) overlay the baked
+  `column.png` labels on hover/press at (10,209)/(10,245)/(10,440).
+  Alignment verified by direct overlay of the source PNGs on `column.png`
+  (`snapshots/overlay_test_*.png`) and by pixel-diff of hover/press
+  captures (`snapshots/sidebar_hover_press_compare.png`).
+- **Hint bubble.** `hintbubble.png` (176x180, baked English tutorial text
+  identical to the `hintRotateToLaunch` string) replaces the procedural
+  bubble in `drawHintBubble`; its downward tail tip is aimed ~4 px above
+  the target tile, whose pulse highlight is the original
+  `hintonpiece.png` rotation symbol. The procedural bubble (with a
+  Verdana12Bold render of the same text) remains only as a load-failure
+  fallback. Capture: `snapshots/hint_bubble_port.png`.
+- **Strategy counter strip.** `matchesleft.png` (128x44, torch + "left"
+  baked) overlays column.png's rocket band in strategy mode, with the
+  single gold DomoAregato11Bold digit right-aligned at x=34, baseline
+  y=193.
+
+## Loaded by the original but not drawn (documented judgment)
+
+All of the following ship in `web/assets/images` and are covered by the
+manifest decode check (`images_manifest.json`, 145 entries), but no draw
+site was established in the port:
+
+| Asset | Native evidence | Why not drawn |
+| --- | --- | --- |
+| `register.png` 360x360 | name @0x4e48e9+ (shareware dialog: "Register Rocket Mania!", name/code boxes, Cancel/Register) | The port has no registration flow; the dialog belongs to the shareware distribution, not gameplay. |
+| `popupbubble.png` 176x264 | name @0x4e7714 (blank parchment bubble, left-pointing tail) | The port reproduces dragon speech via `talkingheadmouths` lip-sync on the RWG timeline; no placement for the bubble was observed in available captures. |
+| `waitbar.png` 32x16 | name @0x4e73b8 (yellow hazard-striped bar) | No draw site established; loading uses `loadingbar`/`loadingbarempty`. |
+| `bigpinkstar.png` 32x32 / `smallpinkstar.png` 16x16 | names @0x4e7628/@0x4e7634 | No draw site established; score sparkles use the RWG 0x427d00 preset bursts. |
+| `tile.png` 42x42 | names @0x4e76e8/@0x4e770c (dark slate square) | Occupied cells use `tile2.png`; cleared cells intentionally show night sky (video1.mkv l_02/l_07 evidence). |
+| `flame.png` 24x40 | name @0x4e7661 (torch outline) | Fuse flames use `matchflame.png`; the strategy torch is baked into `matchesleft.png`. |
 
 ## Reproduce
 

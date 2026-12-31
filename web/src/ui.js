@@ -48,24 +48,29 @@
       const hitPad = o.hitPad || 0;
       const hit = { x: x - hitPad, y: y - hitPad, w: w + hitPad * 2, h: h + hitPad * 2 };
       const hover = U.hit(p.x, p.y, hit) && !o.disabled;
-      const pressed = hover && this.app.pressedButton === action && this.app.pointerDown;
+      const pressed = hover && this.app.pressedAction === action && this.app.pointerDown;
       const dx = pressed ? 1 : 0, dy = pressed ? 2 : 0;
-      ctxSave(this.app.ctx);
-      const ctx = this.app.ctx;
-      const style = o.style || "stone";
-      if (style === "paper") {
-        this.paperButton(ctx, x + dx, y + dy, w, h, label, hover, o);
-      } else if (style === "gold") {
-        this.goldButton(ctx, x + dx, y + dy, w, h, label, hover, o);
-      } else if (style === "ghost") {
-        U.text(ctx, label, x + w / 2, y + h / 2 + 5, {
-          font: (o.font || "bold 15px " + this.font("display")), align: "center",
-          fill: hover ? "#fff2b8" : GOLD, stroke: "rgba(20,8,2,.8)", strokeWidth: 3,
-        });
-      } else {
-        this.stoneButton(ctx, x + dx, y + dy, w, h, label, hover, o);
+      // bare: register an invisible hit region only (used over baked-in art so the
+      // original column.png labels stay visible, matching the original game).
+      if (!o.bare) {
+        ctxSave(this.app.ctx);
+        const ctx = this.app.ctx;
+        const style = o.style || "stone";
+        if (style === "paper") {
+          this.paperButton(ctx, x + dx, y + dy, w, h, label, hover, o);
+        } else if (style === "gold") {
+          this.goldButton(ctx, x + dx, y + dy, w, h, label, hover, o);
+        } else if (style === "ghost") {
+          const sc = o.bfScale || 1;
+          U.text(ctx, label, x + w / 2, y + h / 2 + (RM.BF.ascent("Arial10Bold") * sc) / 2, {
+            bf: "Arial10Bold", scale: sc, align: "center",
+            color: hover ? "#fff2b8" : GOLD,
+          });
+        } else {
+          this.stoneButton(ctx, x + dx, y + dy, w, h, label, hover, o);
+        }
+        ctxRestore(this.app.ctx);
       }
-      ctxRestore(this.app.ctx);
       if (!o.disabled) {
         this.app.buttons.push({
           x: hit.x, y: hit.y, w: hit.w, h: hit.h, action,
@@ -95,10 +100,11 @@
         U.roundRect(ctx, x + 2, y + 2, w - 4, h - 4, 5); ctx.fill();
         ctx.restore();
       }
-      U.text(ctx, label, x + w / 2, y + h / 2 + (o.fontSize ? o.fontSize * 0.35 : 5), {
-        font: (o.font || "bold " + (o.fontSize || 14) + "px " + this.font("display")),
-        align: "center", fill: o.disabled ? "#ad9d80" : GOLD,
-        stroke: "rgba(18,8,3,.9)", strokeWidth: 3,
+      const sc = o.bfScale || 1;
+      U.text(ctx, label, x + w / 2, y + h / 2 + (RM.BF.ascent("Arial10Bold") * sc) / 2, {
+        bf: "Arial10Bold", scale: sc, align: "center",
+        color: o.disabled ? "#ad9d80" : GOLD,
+        shadow: "rgba(18,8,3,.9)", shadowY: 1,
       });
     }
 
@@ -109,9 +115,9 @@
       ctx.fillStyle = g;
       U.roundRect(ctx, x, y, w, h, 7); ctx.fill();
       ctx.strokeStyle = hover ? "#d98b23" : "#7a5a2a"; ctx.lineWidth = 2; ctx.stroke();
-      U.text(ctx, label, x + w / 2, y + h / 2 + (o.fontSize || 14) * 0.35, {
-        font: (o.font || "bold " + (o.fontSize || 14) + "px " + this.font("display")),
-        align: "center", fill: INK,
+      const sc = o.bfScale || 1;
+      U.text(ctx, label, x + w / 2, y + h / 2 + (RM.BF.ascent("Arial10Bold") * sc) / 2, {
+        bf: "Arial10Bold", scale: sc, align: "center", color: INK,
       });
     }
 
@@ -127,9 +133,9 @@
       ctx.restore();
       ctx.strokeStyle = "rgba(90,35,5,.9)"; ctx.lineWidth = 2;
       U.roundRect(ctx, x + 1, y + 1, w - 2, h - 2, 7); ctx.stroke();
-      U.text(ctx, label, x + w / 2, y + h / 2 + (o.fontSize || 16) * 0.35, {
-        font: (o.font || "bold " + (o.fontSize || 16) + "px " + this.font("display")),
-        align: "center", fill: "#3b1704", stroke: "rgba(255,239,180,.55)", strokeWidth: 2,
+      const sc = o.bfScale || 1;
+      U.text(ctx, label, x + w / 2, y + h / 2 + (RM.BF.ascent("Arial10Bold") * sc) / 2, {
+        bf: "Arial10Bold", scale: sc, align: "center", color: "#3b1704",
       });
     }
 
@@ -180,8 +186,7 @@
       ctx.closePath(); ctx.fill();
       ctx.restore();
       U.text(ctx, text, cx, cy + 8, {
-        font: "bold 17px " + this.font("display"), align: "center",
-        fill: "#ffe7a8", stroke: "rgba(60,10,2,.65)", strokeWidth: 2,
+        bf: "Arial10Bold", align: "center", color: "#ffe7a8",
       });
     }
 
@@ -380,15 +385,13 @@
         const rect = { x: 170, y: 432, w: 300, h: 32 };
         const hover = U.hit(p.x, p.y, rect);
         U.text(ctx, this.t("clickToStart").toUpperCase(), 320, 455, {
-          font: "bold 20px " + this.font("display"), align: "center",
-          fill: hover ? "#eb7d05" : "#b40000",
-          stroke: "rgba(255,244,218,0.8)", strokeWidth: 2,
+          bf: "Arial10Bold", align: "center",
+          color: hover ? "#eb7d05" : "#b40000",
         });
         app.buttons.push({ x: 0, y: 0, w: 640, h: 480, action: "startFromLoading", cursor: "pointer" });
       } else {
         U.text(ctx, this.t("loadingAssets"), 320, 454, {
-          font: "bold 16px " + this.font("display"), align: "center",
-          fill: "#8f3218", stroke: "rgba(255,244,218,0.7)", strokeWidth: 1.5,
+          bf: "Arial8", align: "center", color: "#8f3218",
         });
       }
     }
@@ -430,10 +433,6 @@
         font: "bold 56px " + this.font("title"), align: "center",
         fill: GOLD, stroke: "#3a1206", strokeWidth: 10, shadow: "rgba(0,0,0,.55)", shadowY: 5,
       });
-      U.text(ctx, this.t("appSubtitle"), 320, 88, {
-        font: "bold 15px " + this.font("display"), align: "center", fill: "#ffe9b8",
-        stroke: "rgba(20,8,2,.8)", strokeWidth: 3,
-      });
       // Title is a 3-click easter egg trigger.
       this.app.buttons.push({ x: 120, y: 18, w: 400, h: 80, action: "titleClick", invisible: true });
 
@@ -448,10 +447,6 @@
       }
       this.btn(26, 424, 118, 30, this.t("about"), "about", { fontSize: 12, style: "ghost" });
       this.btn(420, 452, 210, 18, this.t("poweredBy"), "easter", { fontSize: 8.5, style: "ghost" });
-      U.text(ctx, this.t("tagline"), 320, 440, {
-        font: "13px " + this.font("display"), align: "center", fill: "rgba(255,240,205,.9)",
-        stroke: "rgba(0,0,0,.7)", strokeWidth: 3,
-      });
       this.vignette(ctx);
     }
 
@@ -470,9 +465,10 @@
       } else {
         this.paperButton(ctx, x, y, w, h, "", hover, {});
       }
-      U.text(ctx, label, x + w / 2, y + h / 2 + (o.fontSize || 19) * 0.34, {
-        font: "bold " + (o.fontSize || 19) + "px " + this.font("title"), align: "center",
-        fill: hover ? "#1b584b" : "#3a786b",
+      const sc = o.bfScale || 1;
+      U.text(ctx, label, x + w / 2, y + h / 2 + (RM.BF.ascent("Verdana12Bold") * sc) / 2, {
+        bf: "Verdana12Bold", scale: sc, align: "center",
+        color: hover ? "#1b584b" : "#3a786b",
       });
       ctx.restore();
       this.app.buttons.push({ x, y, w, h, action, cursor: "pointer" });
@@ -493,13 +489,12 @@
 
       const cx = dx + dw / 2;
       U.text(ctx, this.t("continueTitle"), cx, dy + 65, {
-        font: "bold 30px " + this.font("title"), align: "center", fill: "#215c50",
+        bf: "ShowcardGothic22", align: "center", color: "#215c50",
       });
-      const bodyFont = "bold 13px " + this.font("body");
-      U.text(ctx, this.t("continueLine1"), cx, dy + 118, { font: bodyFont, align: "center", fill: "#386b60" });
-      U.text(ctx, this.t("continueLine2"), cx, dy + 144, { font: bodyFont, align: "center", fill: "#386b60" });
-      U.text(ctx, this.t("continueLine3"), cx, dy + 170, { font: bodyFont, align: "center", fill: "#386b60" });
-      U.text(ctx, this.t("continueLine4"), cx, dy + 216, { font: bodyFont, align: "center", fill: "#386b60" });
+      U.text(ctx, this.t("continueLine1"), cx, dy + 118, { bf: "Verdana12Bold", align: "center", color: "#386b60" });
+      U.text(ctx, this.t("continueLine2"), cx, dy + 144, { bf: "Verdana12Bold", align: "center", color: "#386b60" });
+      U.text(ctx, this.t("continueLine3"), cx, dy + 170, { bf: "Verdana12Bold", align: "center", color: "#386b60" });
+      U.text(ctx, this.t("continueLine4"), cx, dy + 216, { bf: "Verdana12Bold", align: "center", color: "#386b60" });
 
       const mode = app.pendingMode || "classic";
       this.drawSteppedDialogButton(ctx, assets, dx + 26, dy + dh - 150, dw - 52, 48,
@@ -514,7 +509,7 @@
         ? this.t("savedSummaryNoLvl", { s: sv.score || 0, d: diffLbl })
         : this.t("savedSummary", { l: sv.level || 1, s: sv.score || 0, d: diffLbl });
       U.text(ctx, summary, cx, dy + dh - 18, {
-        font: "11px " + this.font("body"), align: "center", fill: "#5a726c",
+        bf: "Arial10", align: "center", color: "#5a726c",
       });
 
       // Dragon floating beside dialog overlapping its right edge (exact diff_04.png framing)
@@ -539,7 +534,7 @@
 
       const cx = dx + dw / 2;
       U.text(ctx, this.t("difficultyTitle"), cx, dy + 65, {
-        font: "bold 30px " + this.font("title"), align: "center", fill: "#215c50",
+        bf: "ShowcardGothic22", align: "center", color: "#215c50",
       });
 
       const mode = app.pendingMode || "classic";
@@ -596,8 +591,8 @@
         ctx.translate(C.GRID.x + (C.COLS * C.TILE) / 2, 226);
         ctx.scale(pop, pop);
         U.text(ctx, this.t("getReady"), 0, 0, {
-          font: "bold 46px " + this.font("title"), align: "center",
-          fill: "#ffca36", stroke: "#5a1406", strokeWidth: 8, shadow: "rgba(0,0,0,.6)", shadowY: 4,
+          bf: "DomoAregato36Bold", align: "center",
+          shadow: "#5a1406", shadowY: 4,
         });
         ctx.restore();
       }
@@ -606,8 +601,7 @@
       }
       if (g.state === "playing" && !app.modeIntro && g.board && g.board.overDropZone(app.pointer.x, app.pointer.y) && g.modeCfg.falling) {
         U.text(ctx, this.t("dropTiles"), C.GRID.x + (C.COLS * C.TILE) / 2, 66, {
-          font: "bold 13px " + this.font("display"), align: "center", fill: "#fff2b8",
-          stroke: "rgba(20,8,2,.85)", strokeWidth: 3,
+          bf: "Arial10Bold", align: "center", color: "#fff2b8",
         });
       }
     }
@@ -665,8 +659,8 @@
       }
       if (g.mode === "strategy") {
         U.text(ctx, this.t("matchesLeft", { n: g.matchCount }), C.GRID.x + (C.COLS * C.TILE) / 2, 66, {
-          font: "bold 14px " + this.font("display"), align: "center",
-          fill: g.matchCount <= 3 ? "#ff8a6a" : "#ffe9b8", stroke: "rgba(10,4,2,.9)", strokeWidth: 3,
+          bf: "Arial10Bold", align: "center",
+          color: g.matchCount <= 3 ? "#ff8a6a" : "#ffe9b8",
         });
       }
       if (g.combo > 1) {
@@ -674,8 +668,7 @@
         ctx.save();
         ctx.translate(514, 92); ctx.scale(pulse, pulse);
         U.text(ctx, this.t("combo", { n: g.combo }), 0, 0, {
-          font: "bold 18px " + this.font("display"), align: "center",
-          fill: "#8ef0b8", stroke: "rgba(8,28,16,.9)", strokeWidth: 4,
+          bf: "DomoAregato14Bold", align: "center", color: "#8ef0b8",
         });
         ctx.restore();
       }
@@ -742,50 +735,73 @@
         ctx.strokeStyle = "#0b2624"; ctx.lineWidth = 3; ctx.strokeRect(2, 2, 124, 476);
       }
       this.drawSidebarDragon(ctx, assets);
-      // Score plate.
-      U.text(ctx, this.t("score"), 64, 90, {
-        font: "bold 11px " + this.font("display"), align: "center", fill: "#6b2408",
-      });
-      U.text(ctx, U.formatScore(g.score), 64, 110, {
-        font: "bold " + (g.score >= 1000000 ? 14 : g.score >= 100000 ? 17 : 20) + "px " + this.font("title"),
-        align: "center", fill: "#7a1f05", stroke: "rgba(255,225,150,.45)", strokeWidth: 2,
-      });
-      // Level / mode plate.
-      U.text(ctx, g.mode === "strategy" ? this.t("modeStrategy") : this.t("levelN", { n: g.level }),
-        64, 140, { font: "bold 14px " + this.font("display"), align: "center", fill: "#ffe7a8" });
-      U.text(ctx, this.t(g.modeCfg.nameKey) + " · " + this.t(g.diff.labelKey), 64, 157, {
-        font: "10px " + this.font("display"), align: "center", fill: "#f3d6a0",
-      });
-      // Counter line (clean inset box matching video1.mkv t22_02.png — no overlapping bar).
-      const rocketIcon = assets.get("rocketx");
-      if (g.mode === "strategy") {
-        const torch = assets.get("torch");
-        if (U.isImgValid(torch)) {
-          const frame = Math.floor(this.app.time * 7) % 3;
-          U.drawFrameSafe(ctx, torch, frame * 42, 0, 42, 42, 8, 170, 32, 32);
-        } else {
-          const flame = assets.get("matchflame");
-          if (U.isImgValid(flame)) {
-            const frame = Math.floor(this.app.time * 12) % 10;
-            U.drawFrameSafe(ctx, flame, frame * 50, 0, 50, 60, 10, 172, 26, 31);
-          }
-        }
-        U.text(ctx, this.t("matchesLeft", { n: g.matchCount }), 82, 192, {
-          font: "bold 12px " + this.font("display"), align: "center", fill: GOLD,
-          stroke: "rgba(10,4,2,.85)", strokeWidth: 3,
-        });
-      } else {
-        if (U.isImgValid(rocketIcon)) U.drawImageSafe(ctx, rocketIcon, 9, 171, 30, 30);
-        const left = Math.max(0, g.target - g.launchedThisLevel);
-        U.text(ctx, this.t("rocketsToLaunch", { n: left }), 82, 192, {
-          font: "bold 12px " + this.font("display"), align: "center", fill: GOLD,
-          stroke: "rgba(10,4,2,.85)", strokeWidth: 3,
+      // Score plate — Sexy::Draw (FUN_0041f540, digit loop @0x41fd6e): the plate
+      // art in column.png is an EMPTY frame, so digits only (no "Score" label,
+      // confirmed by video1.mkv f25/f45). DomoAregato14Bold dark red, baseline
+      // y=98; digits run right-to-left on a fixed 13px pen with the rightmost
+      // digit starting at x = 101 - trunc((8 - len) * 13 / 2). The red blink
+      // (255,20,20) belongs to the end-of-game states 4/5 of the original.
+      const scoreStr = String(g.score);
+      const nDig = scoreStr.length;
+      const xLast = 101 - Math.trunc(((8 - nDig) * 13) / 2);
+      const scoreFlash = this.app.state === "gameover" && (Math.floor(this.app.time * 2) % 2) === 0;
+      for (let i = 0; i < nDig; i++) {
+        U.text(ctx, scoreStr.charAt(i), xLast - (nDig - 1 - i) * 13, 98, {
+          bf: "DomoAregato14Bold", align: "left",
+          color: scoreFlash ? "#ff1414" : "#c00a0a",
         });
       }
-      // Buttons (cover the baked English labels).
-      this.btn(2, 208, 124, 32, this.t("options"), "settings", { fontSize: 13, hitPad: 7 });
-      this.btn(2, 249, 124, 32, this.t("pause"), "pause", { fontSize: 13, hitPad: 7 });
-      this.btn(2, 442, 124, 27, this.t("mainMenu"), "confirmMenu", { fontSize: 11, hitPad: 8 });
+      // Level / mode plate — sprintf("Level  %d") @0x41fdf5 and "%s %s" @0x41ffbd
+      // (single space, no middle dot): Arial8Bold pale yellow (255,255,128),
+      // centered on x=64. The binary skips the level line in strategy mode
+      // (mode==2 check at 0x41ffd7); strategy then centers its single mode
+      // line on y=0x8a=138 with alpha 0xb4=180, while classic/arcade stack the
+      // mode line at y=0x92=146 alpha 0xa0=160 under the level line at
+      // y=0x82=130 alpha 200.
+      if (g.mode !== "strategy") {
+        U.text(ctx, this.t("levelPlate", { n: g.level }), 64, 130, {
+          bf: "Arial8Bold", align: "center", color: "#ffff80", alpha: 200 / 255,
+        });
+      }
+      U.text(ctx, this.t(g.modeCfg.nameKey) + " " + this.t(g.diff.labelKey),
+        64, g.mode === "strategy" ? 138 : 146, {
+          bf: "Arial8Bold", align: "center", color: "#ffff80",
+          alpha: (g.mode === "strategy" ? 180 : 160) / 255,
+        });
+      // Counter band — classic/arcade keep column.png's baked rocket +
+      // "to launch"; strategy swaps in matchesleft.png (128x44, torch + "left"
+      // baked in the same recess frame) over y=160..204. The dynamic count is
+      // one gold DomoAregato11Bold digit right-aligned at x=34 (video f25 digit
+      // bbox x~26-33), left of the baked icon (rocket x>=40, torch x>=54).
+      if (g.mode === "strategy") {
+        const ml = assets.get("matchesleft");
+        if (U.isImgValid(ml)) U.drawImageSafe(ctx, ml, 0, 160, 128, 44);
+      }
+      const rocketsLeft = g.mode === "strategy" ? g.matchCount
+        : Math.max(0, g.target - g.launchedThisLevel);
+      U.text(ctx, String(rocketsLeft), 34, 193, {
+        bf: "DomoAregato11Bold", align: "right", color: "#eeb122",
+      });
+      // Interactive hit regions over the baked-in column.png labels (Options /
+      // Pause / Quit). bare keeps the original art visible; on hover/press the
+      // original swaps in the optionroll/pauseroll/quitroll (and *press) banner
+      // art — 107x35 overlays anchored at the measured baked-banner positions
+      // (Options 10,209 / Pause 10,245 / Quit 10,440; verified by overlaying
+      // the source PNGs on column.png, analysis/snapshots/overlay_test_*.png).
+      const bannerBtn = (x, y, w, h, hitPad, labelKey, action, roll, press, ox, oy) => {
+        const hov = this.btn(x, y, w, h, this.t(labelKey), action,
+          { bare: true, hitPad });
+        if (!hov) return;
+        const art = assets.get(this.app.pressedAction === action && this.app.pointerDown
+          ? press : roll);
+        if (U.isImgValid(art)) U.drawImageSafe(ctx, art, ox, oy, 107, 35);
+      };
+      bannerBtn(2, 208, 124, 32, 7, "options", "settings",
+        "optionroll", "optionpress", 10, 209);
+      bannerBtn(2, 249, 124, 32, 7, "pause", "pause",
+        "pauseroll", "pausepress", 10, 245);
+      bannerBtn(2, 442, 124, 27, 8, "mainMenu", "confirmMenu",
+        "quitroll", "quitpress", 10, 440);
       // Coin chest. The five plates fill up as coins are banked.
       if (g.modeCfg.coins) {
         const cx = 139, cy = 383, cw = 57, ch = 74;
@@ -798,17 +814,24 @@
           ctx.fillStyle = "#b98a35"; U.roundRect(ctx, cx, cy, cw, ch, 6); ctx.fill();
         }
         U.text(ctx, String(n), 167, 447, {
-          font: "bold 15px " + this.font("title"), align: "center", fill: "#edf8e8",
-          stroke: "rgba(32,20,4,.9)", strokeWidth: 2.5,
+          bf: "DomoAregato14Bold", align: "center", color: "#edf8e8",
         });
         U.text(ctx, this.t("coinsCollected"), 129, 468, {
-          font: "9.5px " + this.font("display"), align: "left", fill: "#d9e4d4",
-          stroke: "rgba(0,0,0,.78)", strokeWidth: 2.2,
+          bf: "Arial8", align: "left", color: "#d9e4d4",
         });
       }
     }
 
-    wrapLines(ctx, text, maxW) {
+    wrapLines(ctx, text, maxW, o) {
+      const opt = o || {};
+      // Measure with the bitmap atlas when a bf font is requested and ready,
+      // otherwise fall back to the canvas CSS metrics.
+      const measure = (s) => {
+        if (opt.bf && RM.BF.isReady(opt.bf)) {
+          return RM.BF.measure(opt.bf, s) * (opt.scale || 1);
+        }
+        return ctx.measureText(s).width;
+      };
       const out = [];
       const paras = String(text || "").split("\n");
       for (const para of paras) {
@@ -817,7 +840,7 @@
           let line = "";
           for (const word of para.split(/\s+/)) {
             const test = line ? line + " " + word : word;
-            if (line && ctx.measureText(test).width > maxW) {
+            if (line && measure(test) > maxW) {
               out.push(line); line = word;
             } else line = test;
           }
@@ -826,7 +849,7 @@
           let line = "";
           for (const ch of para) {
             const test = line + ch;
-            if (line && ctx.measureText(test).width > maxW) {
+            if (line && measure(test) > maxW) {
               out.push(line); line = ch;
             } else line = test;
           }
@@ -856,7 +879,7 @@
           this.panel(dx, dy, dw, dh, { c1: "#d8d1be", c2: "#cec7b4", c3: "#c0b8a2", border: "#2f6d61", borderW: 6, r: 8 });
         }
         U.text(ctx, this.t("hintCoinTitle"), dx + dw / 2, dy + 54, {
-          font: "bold 26px " + this.font("title"), align: "center", fill: "#215c50",
+          bf: "Verdana18Bold", align: "center", color: "#215c50",
         });
         // Fading golden 5 coin icon (h_02 translucent -> h_04 solid)
         const coinImg = assets.get("coingold");
@@ -871,10 +894,10 @@
         }
         ctx.restore();
         U.text(ctx, this.t("hintCoinLine1"), dx + dw / 2, dy + 146, {
-          font: "bold 14.5px " + this.font("body"), align: "center", fill: "#384a45",
+          bf: "Verdana12Bold", align: "center", color: "#384a45",
         });
         U.text(ctx, this.t("hintCoinLine2"), dx + dw / 2, dy + 169, {
-          font: "bold 14.5px " + this.font("body"), align: "center", fill: "#384a45",
+          bf: "Verdana12Bold", align: "center", color: "#384a45",
         });
         // "Click Here To Play" button (dialogbutton.png)
         const bx = dx + 130, by = dy + dh - 62, bw = 264, bh = 40;
@@ -891,8 +914,8 @@
           this.paperButton(ctx, bx, by, bw, bh, "", hover, {});
         }
         U.text(ctx, this.t("clickHereToPlay"), bx + bw / 2, by + 26, {
-          font: "bold 17px " + this.font("display"), align: "center",
-          fill: hover ? "#195246" : "#3a6b60",
+          bf: "Arial10Bold", align: "center",
+          color: hover ? "#195246" : "#3a6b60",
         });
         app.buttons.push({ x: bx, y: by, w: bw, h: bh, action: "dismissIntro", cursor: "pointer" });
         // "Don't show this again" checkbox (checkboxes.png)
@@ -905,11 +928,11 @@
         }
         const dLines = this.t("dontShowAgain").split("\n");
         U.text(ctx, dLines[0] || "", cbx + 29, cby + 10, {
-          font: "bold 10.5px " + this.font("body"), fill: "#2e5f55",
+          bf: "Arial8Bold", color: "#2e5f55",
         });
         if (dLines[1]) {
           U.text(ctx, dLines[1], cbx + 29, cby + 22, {
-            font: "bold 10.5px " + this.font("body"), fill: "#2e5f55",
+            bf: "Arial8Bold", color: "#2e5f55",
           });
         }
         app.buttons.push({ x: cbx - 2, y: cby - 4, w: 108, h: 32, action: "toggleIntroSkip", cursor: "pointer" });
@@ -933,11 +956,11 @@
       const modeLabel = this.t(BRAND_MODE(mode));
       const baseTitle = this.t("appTitle").replace(/[!！]+$/, "");
       U.text(ctx, baseTitle + " " + modeLabel, 320, 56, {
-        font: "bold 32px " + this.font("title"), align: "center", fill: "#215c50",
+        bf: "Verdana18Bold", align: "center", color: "#215c50",
       });
       const subKey = mode === "arcade" ? "introGoalArcade" : mode === "strategy" ? "introGoalStrategy" : "goalClassic";
       U.text(ctx, this.t(subKey), 320, 86, {
-        font: "bold 16px " + this.font("display"), align: "center", fill: "#386b60",
+        bf: "Verdana12Bold", align: "center", color: "#386b60",
       });
 
       // Exact inner teal tray rects from 0x40aef0:
@@ -1038,16 +1061,18 @@
             U.drawFrameSafe(ctx, torch, frame * 42, 84, 42, 42, cx + 48, cardY + 35, 42, 42);
           }
         }
-        // Localized caption inside the bottom cream panel of the card
-        ctx.font = (isFour ? "11px " : "12px ") + this.font("body");
-        const lines = this.wrapLines(ctx, this.t(card.key), 98);
+        // Localized caption inside the bottom cream panel of the card.
+        // Narrow centered card caption => MyriadCondensedWeb11 (generic centered
+        // helper 0x409880), condensed so it fits the 98px panel.
+        const capBf = "MyriadCondensedWeb11";
+        const lines = this.wrapLines(ctx, this.t(card.key), 98, { bf: capBf, scale: 1 });
         const lh = isFour ? 13.5 : 14.5;
         const totalH = lines.length * lh;
         let ly = cardY + 178 - totalH / 2 + 10;
         for (const line of lines) {
           if (line) {
             U.text(ctx, line, cx + 65, ly, {
-              font: (isFour ? "11px " : "12px ") + this.font("body"), align: "center", fill: "#384a45",
+              bf: capBf, align: "center", color: "#384a45",
             });
           }
           ly += lh;
@@ -1071,9 +1096,9 @@
       } else {
         this.paperButton(ctx, bx, by, bw, bh, "", hover, {});
       }
-      U.text(ctx, this.t("clickHereToPlay"), bx + bw / 2, by + 27, {
-        font: "bold 19px " + this.font("display"), align: "center",
-        fill: hover ? "#195246" : "#3a6b60",
+      U.text(ctx, this.t("clickHereToPlay"), bx + bw / 2, by + bh / 2 + (RM.BF.ascent("Arial10Bold") * 1.5) / 2, {
+        bf: "Arial10Bold", scale: 1.5, align: "center",
+        color: hover ? "#195246" : "#3a6b60",
       });
       app.buttons.push({ x: bx, y: by, w: bw, h: bh, action: "dismissIntro", cursor: "pointer" });
 
@@ -1091,11 +1116,11 @@
       }
       const dLines = this.t("dontShowAgain").split("\n");
       U.text(ctx, dLines[0] || "", cbx + 29, cby + 10, {
-        font: "bold 11px " + this.font("body"), fill: "#2e5f55",
+        bf: "Arial8Bold", color: "#2e5f55",
       });
       if (dLines[1]) {
         U.text(ctx, dLines[1], cbx + 29, cby + 23, {
-          font: "bold 11px " + this.font("body"), fill: "#2e5f55",
+          bf: "Arial8Bold", color: "#2e5f55",
         });
       }
       app.buttons.push({ x: cbx - 2, y: cby - 4, w: 112, h: 34, action: "toggleIntroSkip", cursor: "pointer" });
@@ -1122,64 +1147,82 @@
         ctx.strokeRect(tx + 2, ty + 2, ts - 4, ts - 4);
       }
 
-      // Speech bubble positioned cleanly above the target tile
-      const bw = 164, bh = 114;
-      const bx = U.clamp(tcx - bw / 2, C.GRID.x + 8, C.GRID.x + C.COLS * ts - bw - 8);
-      const by = Math.max(82, ty - bh - 34);
-      const tailX = U.clamp(tcx, bx + 26, bx + bw - 26);
+      // Speech bubble: the original ships hintbubble.png (176x180) with the
+      // tutorial text baked in ("Click on the tile to rotate it. This will
+      // complete the fuse and launch the rocket!" — identical to the i18n
+      // string hintRotateToLaunch) and a downward tail aimed at the target
+      // tile, so the original art is pixel-perfect by construction. The tail
+      // tip sits at (88,177) inside the art; the procedural bubble below is
+      // only a fallback if the image fails to load.
+      const hb = assets.get("hintbubble");
+      if (U.isImgValid(hb)) {
+        const bw = 176, bh = 180;
+        const bx = U.clamp(tcx - bw / 2, C.GRID.x + 4, C.GRID.x + C.COLS * ts - bw - 4);
+        const by = Math.max(6, ty - 181);
+        ctx.save();
+        ctx.shadowColor = "rgba(0,0,0,0.45)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
+        U.drawImageSafe(ctx, hb, bx, by, bw, bh);
+        ctx.restore();
+      } else {
+        const bw = 164, bh = 114;
+        const bx = U.clamp(tcx - bw / 2, C.GRID.x + 8, C.GRID.x + C.COLS * ts - bw - 8);
+        const by = Math.max(82, ty - bh - 34);
+        const tailX = U.clamp(tcx, bx + 26, bx + bw - 26);
 
-      ctx.save();
-      ctx.shadowColor = "rgba(0,0,0,0.45)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
-      ctx.fillStyle = "#e6dbc2";
-      ctx.strokeStyle = "#4c8074";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(bx + 12, by);
-      ctx.lineTo(bx + bw - 12, by);
-      ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + 12);
-      ctx.lineTo(bx + bw, by + bh - 12);
-      ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - 12, by + bh);
-      ctx.lineTo(tailX + 10, by + bh);
-      ctx.lineTo(tailX + 10, by + bh + 18);
-      ctx.lineTo(tailX + 19, by + bh + 18);
-      ctx.lineTo(tailX, by + bh + 34);
-      ctx.lineTo(tailX - 19, by + bh + 18);
-      ctx.lineTo(tailX - 10, by + bh + 18);
-      ctx.lineTo(tailX - 10, by + bh);
-      ctx.lineTo(bx + 12, by + bh);
-      ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - 12);
-      ctx.lineTo(bx, by + 12);
-      ctx.quadraticCurveTo(bx, by, bx + 12, by);
-      ctx.closePath();
-      ctx.fill();
-      ctx.shadowColor = "transparent";
-      ctx.stroke();
-      ctx.restore();
+        ctx.save();
+        ctx.shadowColor = "rgba(0,0,0,0.45)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
+        ctx.fillStyle = "#e6dbc2";
+        ctx.strokeStyle = "#4c8074";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(bx + 12, by);
+        ctx.lineTo(bx + bw - 12, by);
+        ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + 12);
+        ctx.lineTo(bx + bw, by + bh - 12);
+        ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - 12, by + bh);
+        ctx.lineTo(tailX + 10, by + bh);
+        ctx.lineTo(tailX + 10, by + bh + 18);
+        ctx.lineTo(tailX + 19, by + bh + 18);
+        ctx.lineTo(tailX, by + bh + 34);
+        ctx.lineTo(tailX - 19, by + bh + 18);
+        ctx.lineTo(tailX - 10, by + bh + 18);
+        ctx.lineTo(tailX - 10, by + bh);
+        ctx.lineTo(bx + 12, by + bh);
+        ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - 12);
+        ctx.lineTo(bx, by + 12);
+        ctx.quadraticCurveTo(bx, by, bx + 12, by);
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowColor = "transparent";
+        ctx.stroke();
+        ctx.restore();
 
-      // Localized hint text inside the bubble
-      ctx.font = "12px " + this.font("body");
-      const lines = this.wrapLines(ctx, this.t("hintRotateToLaunch"), bw - 22);
-      const lh = 15.5;
-      let ly = by + bh / 2 - (lines.length * lh) / 2 + 11;
-      for (const line of lines) {
-        if (line) {
-          U.text(ctx, line, bx + bw / 2, ly, {
-            font: "12px " + this.font("body"), align: "center", fill: "#304842",
-          });
+        // Localized hint text inside the bubble (HintDialog body => Verdana12Bold).
+        const bubbleBf = "Verdana12Bold";
+        const lines = this.wrapLines(ctx, this.t("hintRotateToLaunch"), bw - 22, { bf: bubbleBf, scale: 1 });
+        const lh = 15.5;
+        let ly = by + bh / 2 - (lines.length * lh) / 2 + 11;
+        for (const line of lines) {
+          if (line) {
+            U.text(ctx, line, bx + bw / 2, ly, {
+              bf: bubbleBf, align: "center", color: "#304842",
+            });
+          }
+          ly += lh;
         }
-        ly += lh;
-      }
 
-      // Friendly curved rotation arrow on the target tile
-      ctx.save();
-      ctx.translate(tcx, tcy);
-      ctx.rotate(this.app.time * 2.2);
-      ctx.strokeStyle = "#76d8c4"; ctx.lineWidth = 3; ctx.lineCap = "round";
-      ctx.beginPath(); ctx.arc(0, 0, 22, -Math.PI * 0.25, Math.PI * 0.35); ctx.stroke();
-      ctx.fillStyle = "#76d8c4";
-      ctx.beginPath();
-      ctx.moveTo(10, 24); ctx.lineTo(4, 15); ctx.lineTo(17, 17); ctx.closePath(); ctx.fill();
-      ctx.restore();
+        // Friendly curved rotation arrow on the target tile (fallback only —
+        // the original art already carries its own downward tail).
+        ctx.save();
+        ctx.translate(tcx, tcy);
+        ctx.rotate(this.app.time * 2.2);
+        ctx.strokeStyle = "#76d8c4"; ctx.lineWidth = 3; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.arc(0, 0, 22, -Math.PI * 0.25, Math.PI * 0.35); ctx.stroke();
+        ctx.fillStyle = "#76d8c4";
+        ctx.beginPath();
+        ctx.moveTo(10, 24); ctx.lineTo(4, 15); ctx.lineTo(17, 17); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
 
       ctx.restore();
     }
@@ -1194,7 +1237,7 @@
         : this.t("levelN", { n: g.level }) + " · " + this.t(g.modeCfg.nameKey) +
           (g.modeCfg.timer ? " · " + U.formatTime(g.timeLeft) : "");
       U.text(ctx, info, 320, 146, {
-        font: "bold 12px " + this.font("display"), align: "center", fill: "#6b4a22",
+        bf: "Verdana12Bold", align: "center", color: "#6b4a22",
       });
       this.btn(190, 170, 260, 42, this.t("resume"), "resume", { style: "gold", fontSize: 17 });
       this.btn(190, 222, 260, 38, this.t("restart"), "restart", { style: "paper", fontSize: 15 });
@@ -1225,8 +1268,8 @@
       ctx.save();
       lines.forEach((line, i) => {
         U.text(ctx, line, cx, 195 + i * 44, {
-          font: "bold 36px " + this.font("title"), align: "center",
-          fill: "#ffca36", stroke: "#5a1406", strokeWidth: 7, shadow: "rgba(0,0,0,.6)", shadowY: 3,
+          bf: "DomoAregato36Bold", align: "center",
+          shadow: "#5a1406", shadowY: 4,
         });
       });
       ctx.restore();
@@ -1272,12 +1315,8 @@
       this.vignette(ctx);
       const col = assets.get("column");
       if (U.isImgValid(col)) U.drawImageSafe(ctx, col, 0, 0, 128, 480);
-      // Cover the baked English sidebar labels with localized, non-interactive
-      // plates during the cinematic.
-      this.stoneButton(ctx, 2, 208, 124, 32, this.t("options"), false, { fontSize: 13 });
-      this.stoneButton(ctx, 2, 249, 124, 32, this.t("pause"), false, { fontSize: 13 });
-      this.stoneButton(ctx, 2, 168, 124, 34, this.t("levelClear"), false, { fontSize: 11 });
-      this.stoneButton(ctx, 2, 442, 124, 27, this.t("mainMenu"), false, { fontSize: 11 });
+      // Baked-in sidebar labels (Options / Pause / Level Clear / Main Menu) are
+      // part of column.png and stay visible for fidelity — no covering plates.
       const emptyHole = assets.get("outofhole01");
       if (U.isImgValid(emptyHole)) U.drawImageSafe(ctx, emptyHole, 13, 329, 104, 102);
 
@@ -1381,8 +1420,8 @@
         ctx.translate(C.GRID.x + (C.COLS * C.TILE) / 2, 200);
         ctx.scale(pop, pop);
         U.text(ctx, this.t("levelUpTitle"), 0, 0, {
-          font: "bold 46px " + this.font("title"), align: "center",
-          fill: "#ffca36", stroke: "#5a1406", strokeWidth: 8, shadow: "rgba(0,0,0,.6)", shadowY: 4,
+          bf: "DomoAregato36Bold", align: "center",
+          shadow: "#5a1406", shadowY: 4,
         });
         ctx.restore();
       }
@@ -1425,10 +1464,11 @@
       if (U.isImgValid(city)) U.drawImageSafe(ctx, city, 91, 122, city.naturalWidth || 524, city.naturalHeight || 65);
       ctx.restore();
 
-      // Top golden banner "Well Done!" centered at y=45 (0x2d)
+      // Top banner "Well Done!" centered at y=45 (0x2d) — LevelUpDialog banner
+      // font is DomoAregato36Bold (baked fire gradient, 0x40f660).
       U.text(ctx, this.t("wellDone"), 320, 48, {
-        font: "bold 46px " + this.font("title"), align: "center",
-        fill: "#ffb834", stroke: "#5a1406", strokeWidth: 8, shadow: "rgba(0,0,0,.55)", shadowY: 4,
+        bf: "DomoAregato36Bold", align: "center",
+        shadow: "#5a1406", shadowY: 4,
       });
 
       // Rank character illustration from rankstrip.png (200x6000 = 30 frames of 200x200)
@@ -1440,26 +1480,15 @@
         U.drawFrameSafe(ctx, strip, 0, rankIdx * 200, 200, 200, 220, 90, 200, 200);
       }
 
-      // Rank title centered at (306, 355) = (0x132, 0x163) with pulsing hue shimmer (0x0040f660)
+      // Rank title centered at (306, 355) = (0x132, 0x163). LevelUpDialog rank
+      // font is DomoAregato22Bold (0x5d4) — a baked fire-gradient atlas that is
+      // not tintable, so it renders in its original orange/yellow fire colors
+      // (the port's old hue-cycle shimmer was not faithful to the engine).
       const rankLabel = this.t(r.rankKey || U.rankKey(score));
-      const tick = Math.floor(app.time * 100);
-      const hRaw = Math.abs(((tick * 10) % 170) - 85);
-      const rankHue = (hRaw / 255) * 360;
-      const rankFill = "hsl(" + rankHue.toFixed(1) + ", 100%, 70%)";
-      ctx.save();
-      ctx.font = "bold 24px " + this.font("display");
-      ctx.textAlign = "center";
-      ctx.textBaseline = "alphabetic";
-      ctx.fillStyle = "rgba(0,0,0,0.38)";
-      ctx.fillText(rankLabel, 308, 357);
-      ctx.fillStyle = "rgba(0,0,0,0.52)";
-      ctx.fillText(rankLabel, 310, 359);
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "rgba(38,18,6,0.85)";
-      ctx.strokeText(rankLabel, 306, 355);
-      ctx.fillStyle = rankFill;
-      ctx.fillText(rankLabel, 306, 355);
-      ctx.restore();
+      U.text(ctx, rankLabel, 306, 355, {
+        bf: "DomoAregato22Bold", align: "center",
+        shadow: "#261206", shadowY: 2,
+      });
 
       // Rotating ceramic vase stats centered at x=97 (0x61), cycling every 1.50 s (0x96 ticks)
       const slides = [
@@ -1509,23 +1538,26 @@
       const slide = slides[slideIdx];
       const vx = 97;
       let vy = 224;
+      // Vase stats use DomoAregato14Bold with the engine's two-tone ceramic
+      // emboss: light-cyan highlight (#bff1f1) over a dark-navy shadow (#19304f).
       ctx.save();
       for (const line of slide.top) {
         U.text(ctx, line, vx, vy, {
-          font: "bold 14px " + this.font("display"), align: "center", fill: "#283440",
+          bf: "DomoAregato14Bold", align: "center",
+          color: "#bff1f1", shadow: "#19304f", shadowX: 1, shadowY: 1,
         });
         vy += 18;
       }
       vy += 8;
       U.text(ctx, slide.val, vx, vy, {
-        font: "bold 19px " + this.font("title"), align: "center",
-        fill: "#f8f6ee", stroke: "rgba(30,42,58,0.65)", strokeWidth: 2.5,
+        bf: "DomoAregato14Bold", align: "center", scale: 1.25,
+        color: "#bff1f1", shadow: "#19304f", shadowX: 1, shadowY: 1,
       });
       if (slide.bot) {
         vy += 20;
         U.text(ctx, slide.bot, vx, vy, {
-          font: "bold 14px " + this.font("display"), align: "center",
-          fill: "#f4f2e8", stroke: "rgba(30,42,58,0.55)", strokeWidth: 2,
+          bf: "DomoAregato14Bold", align: "center",
+          color: "#bff1f1", shadow: "#19304f", shadowX: 1, shadowY: 1,
         });
       }
       ctx.restore();
@@ -1547,9 +1579,12 @@
         ctx.fill();
         ctx.restore();
       }
+      // Label is NOT baked into the parchment (verified blank in the scroll band);
+      // draw it with the engine's large-dialog button face Verdana12Bold (native
+      // 16px matches the 15px port size, avoiding enlarged-bitmap blur).
       U.text(ctx, this.t("nextLevel").toUpperCase(), bx + bw / 2, by + 27, {
-        font: "bold 15px " + this.font("display"), align: "center",
-        fill: hover ? "#2e1204" : "#5c2e14",
+        bf: "Verdana12Bold", align: "center",
+        color: hover ? "#2e1204" : "#5c2e14",
       });
       app.buttons.push({ x: bx, y: by, w: bw, h: bh, action: "nextLevel", cursor: "pointer" });
     }
@@ -1561,34 +1596,38 @@
       ctx.fillStyle = "rgba(4,8,10,.62)"; ctx.fillRect(0, 0, 640, 480);
       this.vignette(ctx);
       const reason = r.reasonKey ? this.t(r.reasonKey) : this.t("gameOver");
+      // Dramatic screen title uses the engine's banner font DomoAregato36Bold
+      // (baked fire) — the same font the engine draws the "Game Over!" banner in
+      // (FUN_0041f540). Body/labels use the Arial/Verdana UI faces.
       U.text(ctx, this.t("gameOver"), 320, 54, {
-        font: "bold 50px " + this.font("title"), align: "center",
-        fill: "#ff6a48", stroke: "#4a0c06", strokeWidth: 9, shadow: "rgba(0,0,0,.7)", shadowY: 4,
+        bf: "DomoAregato36Bold", align: "center",
+        shadow: "#4a0c06", shadowY: 4,
       });
       U.text(ctx, reason, 320, 82, {
-        font: "bold 14px " + this.font("display"), align: "center", fill: "#ffe0bc",
-        stroke: "rgba(0,0,0,.7)", strokeWidth: 3,
+        bf: "Verdana12Bold", align: "center", color: "#ffe0bc",
+        shadow: "rgba(0,0,0,.7)", shadowY: 2,
       });
       this.panel(132, 100, 376, 252, {});
+      // Final score is a large numeral -> DomoAregato22Bold (the rank/numeral face).
       U.text(ctx, U.formatScore(r.score), 320, 172, {
-        font: "bold 42px " + this.font("title"), align: "center",
-        fill: "#7a1f05", stroke: "rgba(255,230,160,.5)", strokeWidth: 2,
+        bf: "DomoAregato22Bold", align: "center", scale: 1.5,
+        shadow: "#261206", shadowY: 2,
       });
       U.text(ctx, this.t("levelReached") + ": " + r.level + "   ·   " + this.t("rocketsLaunched") + ": " + (r.launched || 0),
-        320, 200, { font: "13px " + this.font("display"), align: "center", fill: "#4a2e14" });
+        320, 200, { bf: "Arial10", align: "center", color: "#4a2e14" });
       U.text(ctx, this.t("rank") + ": " + this.t(r.rankKey || "rankNovice"), 320, 232, {
-        font: "bold 16px " + this.font("display"), align: "center", fill: "#3b2412",
+        bf: "Arial10Bold", align: "center", color: "#3b2412",
       });
       const st = r.stats || {};
       U.text(ctx, this.t("longestFuse") + ": " + (st.longest || 0) + "   ·   " + this.t("coinsCollected") + ": " + (st.coins || 0),
-        320, 260, { font: "12px " + this.font("display"), align: "center", fill: "#4a2e14" });
+        320, 260, { bf: "Arial10", align: "center", color: "#4a2e14" });
       if (r.qualified) {
         U.text(ctx, this.t("newHighScore"), 320, 290, {
-          font: "bold 18px " + this.font("display"), align: "center", fill: "#c2261a",
+          bf: "Arial10Bold", align: "center", color: "#c2261a",
         });
       } else if (r.nextRank) {
         U.text(ctx, this.t("nextRank", { n: U.formatScore(r.nextRank.t) }), 320, 290, {
-          font: "12px " + this.font("display"), align: "center", fill: "#5a3a18",
+          bf: "Arial8", align: "center", color: "#5a3a18",
         });
       }
       this.btn(96, 374, 150, 44, this.t("playAgain"), "restart", { style: "gold", fontSize: 15 });
@@ -1602,8 +1641,8 @@
       ctx.fillStyle = "rgba(6,8,10,.52)"; ctx.fillRect(0, 0, 640, 480);
       this.vignette(ctx);
       U.text(ctx, this.t("highScoresTitle"), 320, 52, {
-        font: "bold 42px " + this.font("title"), align: "center",
-        fill: GOLD, stroke: "#3a1206", strokeWidth: 8,
+        bf: "DomoAregato36Bold", align: "center",
+        shadow: "#3a1206", shadowY: 3,
       });
       const tabs = [["classic", "classicHighScores"], ["arcade", "arcadeHighScores"], ["strategy", "strategyHighScores"]];
       let tx = 152;
@@ -1623,7 +1662,7 @@
       const xs = [116, 150, 430, 500];
       for (let i = 0; i < heads.length; i++) {
         U.text(ctx, heads[i], xs[i], 148, {
-          font: "bold 12px " + this.font("display"), fill: "#5a3a18",
+          bf: "Arial10Bold", color: "#5a3a18",
           align: i === 0 ? "left" : i === 1 ? "left" : "right",
         });
       }
@@ -1631,7 +1670,7 @@
       ctx.beginPath(); ctx.moveTo(112, 154); ctx.lineTo(528, 154); ctx.stroke();
       if (!list.length) {
         U.text(ctx, this.t("noScores"), 320, 280, {
-          font: "14px " + this.font("display"), align: "center", fill: "#5a3a18",
+          bf: "Arial10", align: "center", color: "#5a3a18",
         });
       } else {
         let yy = 180;
@@ -1643,16 +1682,16 @@
             U.roundRect(ctx, 108, yy - 18, 424, 28, 5); ctx.fill();
           }
           U.text(ctx, String(i + 1), xs[0], yy, {
-            font: "bold 13px " + this.font("display"), fill: highlight ? "#a35408" : "#5a3a18",
+            bf: "Arial10Bold", color: highlight ? "#a35408" : "#5a3a18",
           });
           U.text(ctx, e.name, xs[1], yy, {
-            font: "13px " + this.font("display"), fill: highlight ? "#2b190c" : "#4a2e14",
+            bf: "Arial10", color: highlight ? "#2b190c" : "#4a2e14",
           });
           U.text(ctx, U.formatScore(e.score), xs[2], yy, {
-            font: "bold 14px " + this.font("display"), fill: "#2b190c", align: "right",
+            bf: "Arial10Bold", color: "#2b190c", align: "right",
           });
           U.text(ctx, String(e.level || 1), xs[3], yy, {
-            font: "12px " + this.font("display"), fill: "#5a3a18", align: "right",
+            bf: "Arial10", color: "#5a3a18", align: "right",
           });
           yy += 28;
         }

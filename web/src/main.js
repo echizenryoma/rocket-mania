@@ -53,9 +53,9 @@
 
       const settings = RM.Storage.getSettings();
       this.rotateDir = settings.rotateDir === 1 ? 1 : -1;
-      const qlang = U.query("atb_lang");
-      const lang = qlang || settings.lang || RM.I18N.detect();
-      RM.I18N.setLang(lang);
+      // English-only build: the original Rocket Mania! Deluxe has a single
+      // baked-in English text table, so the language is forced to "en".
+      RM.I18N.setLang("en");
       try { document.documentElement.lang = RM.I18N.lang; } catch (e) {}
       this.verifyStage = U.query("atb_verify_stage");
       this.isVerify = !!this.verifyStage;
@@ -78,7 +78,7 @@
       this.render();
       requestAnimationFrame(this.loop.bind(this));
 
-      const names = C.IMAGES.slice();
+      const names = C.IMAGES.concat(C.FONT_IMAGES || []);
       await this.assets.loadAll(names, (loaded, total) => {
         this.loadLoaded = loaded;
         this.loadTotal = total;
@@ -187,14 +187,6 @@
         }, 350);
       }
       this.render();
-    }
-
-    setLanguage(lang) {
-      RM.I18N.setLang(lang);
-      RM.Storage.saveSettings({ lang: RM.I18N.lang });
-      try { document.documentElement.lang = RM.I18N.lang; } catch (e) {}
-      try { RM.Shell.syncLanguage(); } catch (e) {}
-      this.toastKey("toastSaved", "good");
     }
 
     setVolume(kind, value) {
@@ -1000,15 +992,19 @@
     }
 
     updateCursor() {
-      let cursor = "default";
+      // Original cursor artwork (RM.Config.CURSORS): cream arrow by default,
+      // pointing hand over clickable cells/buttons, open palm while dragging
+      // a tile — matching the four cursor_*.png images the original loads.
+      const C = (RM.Config && RM.Config.CURSORS) || {};
+      let cursor = C.pointer || "default";
       if (this.state === "playing" && !this.showPause && this.game.board) {
         const p = this.pointer;
-        if (this.game.board.drag) cursor = "grabbing";
+        if (this.game.board.drag) cursor = C.dragging || "grabbing";
         else {
-          if (this.game.board.cellFromPoint(p.x, p.y)) cursor = "pointer";
+          if (this.game.board.cellFromPoint(p.x, p.y)) cursor = C.hand || "pointer";
         }
       }
-      if (this.findButton(this.pointer)) cursor = "pointer";
+      if (this.findButton(this.pointer)) cursor = C.hand || "pointer";
       try { this.canvas.style.cursor = cursor; } catch (e) {}
     }
 
@@ -1098,10 +1094,6 @@
         this.toggleMute();
       } else if (k === "f" || k === "F") {
         this.toggleFullscreen();
-      } else if (k === "l" || k === "L") {
-        const langs = RM.I18N.LANGS.map((x) => x.id);
-        const i = langs.indexOf(RM.I18N.lang);
-        this.setLanguage(langs[(i + 1) % langs.length]);
       } else if (k === "1" || k === "2" || k === "3") {
         if (this.state === "menu") {
           this.pendingMode = k === "1" ? "classic" : k === "2" ? "arcade" : "strategy";
@@ -1174,6 +1166,8 @@
     }
 
     renderFallback() {
+      // Last-resort path (main loop threw): deliberately uses plain CSS text —
+      // the bitmap atlas may be the failure source or may not have resolved yet.
       const ctx = this.ctx;
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       ctx.fillStyle = "#143027";

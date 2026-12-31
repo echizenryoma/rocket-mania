@@ -255,9 +255,13 @@
         const a = Math.max(0, tx.life / tx.max);
         ctx.save();
         ctx.globalAlpha = Math.min(1, a * 1.8);
+        // Engine floating text (0x424370 -> FUN_00429ed0) uses DomoAregato14Bold
+        // (tintable). Scale by size/14 to keep the port's emphasis hierarchy;
+        // the dark outline is approximated with a 1px drop shadow (BF has no stroke).
         U.text(ctx, tx.str, tx.x, tx.y, {
-          font: "bold " + tx.size + "px " + RM.I18N.font("display"),
-          align: "center", fill: tx.color, stroke: "rgba(30,12,4,.9)", strokeWidth: 4,
+          bf: "DomoAregato14Bold",
+          align: "center", color: tx.color, scale: tx.size / 14,
+          shadow: "rgba(30,12,4,.9)", shadowX: 1, shadowY: 1,
         });
         ctx.restore();
       }

@@ -21,7 +21,6 @@
       </button>
       <div class="topbar-spacer"></div>
       <div class="topbar-controls">
-        <select id="langSelect" class="chip-select" aria-label="Language"></select>
         <button id="btnSound" class="icon-btn" type="button" title="Sound">🔊</button>
         <button id="btnHelp" class="icon-btn" type="button" title="How to Play">?</button>
         <button id="btnSettings" class="icon-btn" type="button" title="Settings">⚙</button>
@@ -56,10 +55,6 @@
         <button class="modal-close" data-close="settingsModal" type="button" aria-label="Close">✕</button>
       </header>
       <div class="modal-body">
-        <div class="field">
-          <label class="field-label" data-i18n="language">Language</label>
-          <div id="langChips" class="chips"></div>
-        </div>
         <div class="field">
           <label class="field-label" for="musicRange"><span data-i18n="musicVolume">Music</span> <b id="musicValue">55%</b></label>
           <input id="musicRange" class="range" type="range" min="0" max="100" step="1" value="55">
@@ -169,6 +164,8 @@
   </div>
 
   <script src="src/config.js?v=11"></script>
+  <script src="src/font_data.js?v=11"></script>
+  <script src="src/bitmap_font.js?v=11"></script>
   <script src="src/utils.js?v=11"></script>
   <script src="src/i18n.js?v=11"></script>
   <script src="src/storage.js?v=11"></script>

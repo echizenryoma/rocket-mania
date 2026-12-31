@@ -159,15 +159,13 @@
       log("pointer menu click", false, "button missing");
     }
     const keys = Object.keys(RM.I18N.DICT.en);
-    let missingTotal = 0;
     for (const [lang, dict] of Object.entries(RM.I18N.DICT)) {
       const miss = keys.filter(k => !(k in dict));
-      missingTotal += miss.length;
       log("i18n " + lang, miss.length === 0, miss.slice(0, 6).join(","));
-      RM.I18N.setLang(lang);
-      log("i18n switch " + lang, RM.I18N.t("score") !== "score" && RM.I18N.t("rankDragon") !== "rankDragon");
     }
-    RM.I18N.setLang("en");
+    RM.I18N.setLang("ja");
+    log("i18n english-only", RM.I18N.lang === "en");
+    log("i18n translate", RM.I18N.t("score") !== "score" && RM.I18N.t("rankDragon") !== "rankDragon");
 
     // Classic game.
     const previousHints = RM.Storage.getSettings().hints;
@@ -430,7 +428,7 @@
     }
 
     // Storage export / reset / import round-trip.
-    RM.Storage.saveSettings({ lang: "fr", music: 0.31, sfx: 0.42, muted: true });
+    RM.Storage.saveSettings({ lang: "en", music: 0.31, sfx: 0.42, muted: true });
     const env = RM.Storage.exportSave();
     log("export envelope", env.game_id === "atb_rocket_mania" && env.data && env.data.settings, env.game_id);
     RM.Storage.resetAll();
@@ -438,7 +436,7 @@
     log("reset clears", resetLang === null, String(resetLang));
     const imported = RM.Storage.importSave(env);
     const restored = RM.Storage.getSettings();
-    log("import round-trip", imported.ok && restored.lang === "fr" && Math.abs(restored.music - 0.31) < 0.001, JSON.stringify(imported));
+    log("import round-trip", imported.ok && restored.lang === "en" && Math.abs(restored.music - 0.31) < 0.001, JSON.stringify(imported));
     const bad = RM.Storage.importSave({ game_id: "nope", data: {} });
     log("import rejects wrong id", bad.ok === false);
     const hs2 = RM.Storage.getHighScores();
@@ -536,18 +534,14 @@
     for (let r = 0; r < 8; r++) ab.grid[r][1] = null;
     checkDrag(5, 7, true, "arcade drag allows downward landing");
 
-    // Modal + language DOM surfaces.
+    // Modal DOM surfaces (English-only build: no language selector).
     app.openSettings();
     await sleep(60);
     const settings = w.document.getElementById("settingsModal");
     log("settings modal opens", settings && !settings.hidden);
-    app.setLanguage("ja");
-    await sleep(60);
-    log("toolbar language sync", w.document.getElementById("langSelect").value === "ja");
-    log("translated DOM", w.document.getElementById("settingsTitle").textContent !== "Settings", w.document.getElementById("settingsTitle").textContent);
+    log("english-only DOM", w.document.getElementById("settingsTitle").textContent === "Settings");
     w.RM.Shell.closeModal("settingsModal");
     await sleep(50);
-    app.setLanguage("en");
 
     // Mobile layout.
     const mf = document.getElementById("mobile");
