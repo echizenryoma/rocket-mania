@@ -854,6 +854,14 @@
       }
     }
 
+    // Menu Quit: the original exits to Windows; browsers block window.close()
+    // on ordinary tabs, so fall back to an in-page farewell screen.
+    quitApp() {
+      RM.Audio.stopMusic();
+      try { window.close(); } catch (e) {}
+      setTimeout(() => { this.state = "farewell"; }, 350);
+    }
+
     openSettings() {
       if (this.state === "playing") { this.modalPausedGame = true; this.game.paused = true; }
       try { RM.Shell.openSettings(); } catch (e) {}
@@ -1024,6 +1032,10 @@
           }
           break;
         case "highscores": this.showHighScores(this.game.mode || "classic"); break;
+        case "quit":
+          try { RM.Shell.confirm(RM.I18N.t("quitConfirm"), () => this.quitApp()); }
+          catch (e) { this.quitApp(); }
+          break;
         case "settings": this.openSettings(); break;
         case "help": this.openHelp(); break;
         case "about": this.openAbout(); break;

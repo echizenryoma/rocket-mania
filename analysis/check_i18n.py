@@ -5,7 +5,8 @@ root = Path(__file__).resolve().parents[1]
 src = root / "web" / "src"
 i18n = (src / "i18n.js").read_text(encoding="utf-8")
 en_start = i18n.index("en: {")
-en_end = i18n.index('    "zh-CN": {')
+# English-only dictionary: the en block closes at the first `\n  };` after it.
+en_end = i18n.index("\n  };", en_start)
 en_block = i18n[en_start:en_end]
 # Keys may share a line; capture every `key:` at the object level.
 keys = set(re.findall(r'[{,]\s*([A-Za-z0-9_]+)\s*:', en_block))

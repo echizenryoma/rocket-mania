@@ -325,6 +325,7 @@
         else if (app.state === "levelup") this.drawLevelUp();
         else if (app.state === "gameover") this.drawGameOver();
         else if (app.state === "highscores") this.drawHighScores();
+        else if (app.state === "farewell") this.drawFarewell();
         else this.drawMenu();
         if (app.showPause && app.state === "playing") { this.drawPauseOverlay(); }
       } catch (e) {
@@ -415,10 +416,10 @@
         ctx.beginPath(); ctx.ellipse(0, 0, p.s, p.s * 0.5, 0, 0, 6.28); ctx.fill();
         ctx.restore();
       }
-      // Left menu wall tint.
-      const lg = ctx.createLinearGradient(0, 0, 260, 0);
-      lg.addColorStop(0, "rgba(6,18,18,.82)"); lg.addColorStop(1, "rgba(6,18,18,0)");
-      ctx.fillStyle = lg; ctx.fillRect(0, 0, 300, 480);
+      // No left-wall tint and no vignette here: selectback.png already carries
+      // the original cliff-wall shading (video f_010 sky at (60,60) is
+      // (73,104,159), matching the art at (57,99,173); extra darkening made
+      // the menu side 35-40% as bright as the footage).
 
       // Opening swoop matching video/video1.mkv open_sheet.png row 3:
       // dragon glides in softly from left to sit at (165, 86) beside menu buttons.
@@ -429,25 +430,75 @@
         head: "talkinghead", aura: true, talking: (app.dragonTalkUntil || 0) > app.time,
       });
 
-      U.text(ctx, this.t("appTitle"), 320, 62, {
-        font: "bold 56px " + this.font("title"), align: "center",
-        fill: GOLD, stroke: "#3a1206", strokeWidth: 10, shadow: "rgba(0,0,0,.55)", shadowY: 5,
-      });
-      // Title is a 3-click easter egg trigger.
-      this.app.buttons.push({ x: 120, y: 18, w: 400, h: 80, action: "titleClick", invisible: true });
-
+      // GameSelector menu, verified against video1.mkv f_009-f_011 and the
+      // binary hint table: no title on the menu (the title belongs to the
+      // loading screen), six stone slabs set into the selectback cliff wall,
+      // and no Help/About buttons -- the original has neither.
       const items = [
-        ["menuClassic", "menuClassic"], ["menuArcade", "menuArcade"], ["menuStrategy", "menuStrategy"],
-        ["menuOptions", "settings"], ["menuHelp", "help"],
+        ["menuClassic", "menuClassic", "mint"], ["menuArcade", "menuArcade", "mint"],
+        ["menuStrategy", "menuStrategy", "mint"], ["menuHighScores", "highscores", "pale"],
+        ["menuOptions", "settings", "pale"], ["menuQuit", "quit", "pale"],
       ];
-      let y = 156;
-      for (const [key, action] of items) {
-        this.btn(26, y, 188, 40, this.t(key), action, { fontSize: 15, style: "stone" });
-        y += 50;
+      const tops = [168, 211, 253, 304, 347, 390];
+      for (let i = 0; i < items.length; i++) {
+        this.menuSlab(items[i][0], items[i][1], tops[i], items[i][2]);
       }
-      this.btn(26, 424, 118, 30, this.t("about"), "about", { fontSize: 12, style: "ghost" });
-      this.btn(420, 452, 210, 18, this.t("poweredBy"), "easter", { fontSize: 8.5, style: "ghost" });
-      this.vignette(ctx);
+      // Caption baseline 459: atlas ink rows 3..18 (Verdana12Bold, ascent 16)
+      // against video ink 446.2..461.3 solve to 459.2/459.3 from both ends.
+      U.text(ctx, this.t("menuCaption"), 320, 459, {
+        bf: "Verdana12Bold", align: "center", color: "#74c3c3",
+      });
+      // Title easter egg stays reachable but invisible: the original menu has
+      // no title art to click.
+      this.app.buttons.push({ x: 120, y: 18, w: 400, h: 80, action: "titleClick", invisible: true });
+    }
+
+    // One stone-slab menu button. Rects measured from video1.mkv f_010:
+    // darkbutton.png (124x35) stretched to 128x32 at x=6; the DomoAregato14Bold
+    // baseline sits at top+22: atlas ink rows (rows 1..17, ascent 17) against
+    // the video ink tops solve to top+22.2..top+23.4 (mean 22.8), and cell
+    // centering would give top+21 but the footage sits ~1px lower than that.
+    // Game modes use the measured mint #97bcab, the system group the pale
+    // #92a8bd.
+    menuSlab(key, action, top, tone) {
+      const app = this.app, ctx = app.ctx, assets = app.assets;
+      const x = 6, w = 128, h = 32;
+      const p = app.pointer || { x: -99, y: -99 };
+      const hover = U.hit(p.x, p.y, { x, y: top, w, h });
+      ctx.save();
+      const img = assets.get("darkbutton");
+      if (U.isImgValid(img)) {
+        U.drawImageSafe(ctx, img, x, top, w, h);
+      } else {
+        const g = ctx.createLinearGradient(0, top, 0, top + h);
+        g.addColorStop(0, "#68788f"); g.addColorStop(1, "#4b5a70");
+        ctx.fillStyle = g; ctx.fillRect(x, top, w, h);
+      }
+      if (hover) {
+        ctx.fillStyle = "rgba(255,244,214,.10)";
+        ctx.fillRect(x + 3, top + 3, w - 6, h - 6);
+      }
+      U.text(ctx, this.t(key), x + w / 2, top + 22, {
+        bf: "DomoAregato14Bold", align: "center",
+        color: tone === "mint" ? "#97bcab" : "#92a8bd",
+      });
+      ctx.restore();
+      app.buttons.push({ x, y: top, w, h, action, cursor: "pointer" });
+    }
+
+    // Farewell shown when the browser blocks window.close() (ordinary tabs);
+    // the original Quit simply exits to Windows.
+    drawFarewell() {
+      const app = this.app, ctx = app.ctx, assets = app.assets;
+      const bg = assets.get("selectback");
+      if (!U.coverImage(ctx, bg, 0, 0, 640, 480)) {
+        ctx.fillStyle = "#16202c"; ctx.fillRect(0, 0, 640, 480);
+      }
+      ctx.fillStyle = "rgba(8,12,20,.66)"; ctx.fillRect(0, 0, 640, 480);
+      U.text(ctx, this.t("farewellTitle"), 320, 232, { bf: "DomoAregato22Bold", align: "center" });
+      U.text(ctx, this.t("farewellLine"), 320, 268, {
+        bf: "Verdana12Bold", align: "center", color: "#74c3c3",
+      });
     }
 
     drawSteppedDialogButton(ctx, assets, x, y, w, h, label, action, opts) {

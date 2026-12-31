@@ -76,6 +76,12 @@ every exported file appears in play.
   baked) overlays column.png's rocket band in strategy mode, with the
   single gold DomoAregato11Bold digit right-aligned at x=34, baseline
   y=193.
+- **Menu slabs and select background.** The six main-menu slabs draw
+  `darkbutton.png` (124x35) stretched to 128x32 at x=6 with tops
+  168/211/253/304/347/390 measured from video1.mkv f_010. `selectback.png`
+  is used verbatim as the menu background: its baked grading matches the
+  footage ((57,99,173) at (60,60) vs video (73,104,159)), so the earlier
+  left-wall tint and vignette overlays were removed (RE report §28.3).
 
 ## Loaded by the original but not drawn (documented judgment)
 

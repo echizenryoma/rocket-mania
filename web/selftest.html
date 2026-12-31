@@ -147,8 +147,9 @@
     log("finished loading enables start", loadingApp.buttons.some(btn => btn.action === "startFromLoading"));
 
     // Canvas pointer routing: click the Classic menu plate.
-    log("main menu hides high scores",
-      app.buttons.every((b) => b.action !== "highscores"),
+    log("main menu shows six slabs incl. high scores",
+      ["menuClassic", "menuArcade", "menuStrategy", "highscores", "settings", "quit"]
+        .every((a) => app.buttons.some((b) => b.action === a)),
       app.buttons.map((b) => b.action).join(","));
     const menuBtn = app.buttons.find(b => b.action === "menuClassic");
     if (menuBtn) {

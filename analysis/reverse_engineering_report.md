@@ -544,3 +544,61 @@ cursors with hotspots (11,4) and (15,10) stored at app+0x41c/app+0x420;
   `snapshots/sidebar_hover_press_compare.png`,
   `snapshots/overlay_test_*.png`, `snapshots/hint_bubble_port.png`
   (original `hintbubble.png` + `hintonpiece.png` pulse highlight).
+
+## 28. GameSelector main menu (2026-12-31 deepening pass)
+
+### 28.1 Binary structure
+
+* `GameSelector` RTTI `0x4e4624`; constructor `FUN_00404e30` copies the label
+  strings into widget records: `"High Scores"` @`0x4e464c` (pointer refs at
+  `0x4053eb`/`0x405469`), `"Options"` @`0x4e4644`, siblings at `0x4e462c`..
+  `0x4e4648`; the caption `"Select a game type from the list to the left.
+  Try them all!"` @`0x4e45e0` sits in the 7-entry hint table `0x4e44d0`.
+* The menu carries exactly six slabs: no title art (the title belongs to the
+  loading screen) and no Help/About buttons (neither exists in the original).
+
+### 28.2 Video measurements (video1.mkv f_010, scale 1.125)
+
+* Slabs: tops 168/211/253/304/347/390, h 32, x=6 w=128 (`darkbutton.png`
+  124x35 stretched).
+* Labels: DomoAregato14Bold scale 1, centered x~70; mode group mint
+  `#97bcab` (video core pixel (150,187,170)), system group pale `#92a8bd`
+  (video core (147,169,192)) -- both at full brightness, i.e. the original
+  applies no dimming over menu text.
+* Caption: Verdana12Bold scale 1 `#74c3c3` (video core (116,198,197)), ink
+  x 72.0..564.4, y 446.2..461.3; atlas ink rows 3..18 (ascent 16) solve the
+  baseline to 459.2/459.3 from both ends -> baseline 459.
+* Label baseline: atlas ink-top rows against the video ink tops solve to
+  top+22.2..top+23.4 (mean 22.8); naive cell centering would give top+21 but
+  the footage sits ~1px lower. Adopted top+22; the post-fix capture places all
+  six vertical ink centers within +-0.9px of the video (mean -0.26).
+
+### 28.3 Overlay removal (double-darkening)
+
+* The first deepening draft drew a left-wall tint gradient
+  (`rgba(6,18,18,.82)` -> 0 over x 0..300) plus a post-UI vignette on top of
+  `selectback.png`. Pixel probes showed the menu side at 35-40% of the
+  footage brightness at (60,60)/(60,440) while `selectback.png` itself matches
+  the footage ((57,99,173) vs video (73,104,159)): the art already carries the
+  original cliff-wall grading. Both overlays were removed from `drawMenu`;
+  labels and caption now render at full atlas color.
+
+### 28.4 High Scores
+
+* The sixth slab opens the local high-scores screen. The original button
+  targeted a PopCap online service (`result.txt` / `www.popcap.com` strings);
+  the local board is the offline equivalent and is documented as out of scope
+  for network parity.
+
+### 28.5 Verification
+
+* `analysis/_wm_verify_menu.py` (same ink predicates on the port capture and
+  the video ground truth): centers within +-1.7px, y boxes within +-1.4px
+  except the Options bottom (the video predicate clips the faint `p`
+  descender); caption x 72..566, center 319, y 447..461.
+* `analysis/_shot_menu.mjs` captures `snapshots/menu_port.png`,
+  `menu_port_hover.png`, `menu_port_farewell.png` at 1280x960. Farewell is
+  entered by setting the state directly: `quitApp()` calls `window.close()`,
+  which tears down the CDP target and hangs the capture.
+* `web/selftest.html` asserts six slabs including `highscores`; full pass via
+  `analysis/_run_selftest.mjs`.
