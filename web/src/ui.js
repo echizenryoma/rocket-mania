@@ -380,13 +380,17 @@
       }
 
       // Exact "CLICK HERE TO PLAY!" button from 0x4104b0 & 0x4111b0:
-      // centered at x=320, y=438 (0x1b6), h=26 (0x1a); normal #b40000, hover #eb7d05
+      // centered at x=320, y=438 (0x1b6), h=26 (0x1a); normal #b40000, hover #eb7d05.
+      // Constructor FUN_004104b0 gives the caption widget (param_1[0x25], drawn
+      // at y=0x1b6 by FUN_004111b0) font slot 0x5d8 = DomoAregato14Bold; the
+      // video1fps f_006..f_008 caption ink (device rows 496..513, x 222..495)
+      // matches 14Bold at logical scale 1 with baseline 456 (cap top 439).
       if (ready) {
         const p = app.pointer || { x: -99, y: -99 };
         const rect = { x: 170, y: 432, w: 300, h: 32 };
         const hover = U.hit(p.x, p.y, rect);
-        U.text(ctx, this.t("clickToStart").toUpperCase(), 320, 455, {
-          bf: "Arial10Bold", align: "center",
+        U.text(ctx, this.t("clickToStart").toUpperCase(), 320, 456, {
+          bf: "DomoAregato14Bold", align: "center",
           color: hover ? "#eb7d05" : "#b40000",
         });
         app.buttons.push({ x: 0, y: 0, w: 640, h: 480, action: "startFromLoading", cursor: "pointer" });

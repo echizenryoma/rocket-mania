@@ -143,3 +143,8 @@ at 0.01, 0.30, 0.75, 1.20, 1.40 and 1.50 seconds after dismissal.
 - `0x41b1cf` initializes 150 ticks. At zero, `0x426fa1` selects voice 0x36.
   Cross-correlation with the original OGG placed the clip near 19.34 s in
   video1.mkv. Turning early dismisses the bubble without cancelling speech.
+- Loading caption: the `CLICK HERE TO PLAY!` caption in video1fps f_006..f_008 is
+  DomoAregato14Bold (slot 0x5d8 per `FUN_004104b0`), logical scale 1, baseline 456; the port
+  previously drew it in Arial10Bold (the auxiliary label's slot 0x5cc). Ink alignment dx 1.58
+  logical (asymmetric H.264 + HDR erosion over the textured splash), dy 0.69 — locked by
+  `analysis/_wm_verify_caption.py` (12/12) and the `snapshots/loading_port.png` capture.

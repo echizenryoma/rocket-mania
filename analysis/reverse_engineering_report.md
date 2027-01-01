@@ -678,3 +678,27 @@ probing the blurred video border row.
   advances, slab fill/border/highlight/notch cutout, panel flat interior +
   native teal corner, resting/hover label tints): full pass via
   `analysis/_run_selftest.mjs` (now accepts an optional page argument).
+
+## 30. Loading-screen caption font (2027-01-01)
+
+* The video1fps f_006..f_008 caption `CLICK HERE TO PLAY!` is a comic handwriting face:
+  device ink rows 496..513 (logical 440..456), x 222..495 (logical 197..440), dark red lifted
+  by the HDR cast. The gold loading bar above it (device rows 455..480) is a separate ink
+  cluster and must stay excluded from caption predicates.
+* Binary: constructor `FUN_004104b0` assigns font slot 0x5cc (Arial10Bold) to widget
+  `param_1[0x24]` and slot 0x5d8 (DomoAregato14Bold) to `param_1[0x25]`; the caption draw
+  inside `FUN_004111b0` goes through `param_1[0x25]`'s vtable+0x34 with box
+  `(0x140-(w+8)/2, 0x1b6, w+8, 0x1a)`. The caption is therefore DomoAregato14Bold, centred at
+  x=320 logical, box top 438 — the port's previous Arial10Bold was the auxiliary label's slot.
+* Scale: logical 1.0 (video 1.125x). Native advance sum 248 logical px minus the `AY` kern
+  -2 = 246, matching the eroded video ink width (242.6 logical); cap 17 logical vs video 16.9.
+* Baseline 456 logical = box top 438 + 1 px pad + ascent 17. Port ink rows 439..456 vs video
+  440..457: the video cap-top row is eroded by one row and its row 457 (n=5) is compression
+  bleed; row 439 on the port carries only the 4 px of the rounded C/k tops.
+* Residuals recorded, not chased: dx 1.58 logical (asymmetric erosion over the textured
+  splash; the port centre is exact per the binary formula), dy 0.69, overlap 0.98. The caption
+  verifier therefore uses dx tol 2.0 where the dialog verifier uses 1.5.
+* Verification: `analysis/_wm_verify_caption.py` 12/12 (frames f_006..f_008 mutually stable
+  to 0.00 logical px); `web/selftest.html` gains 4 caption assertions (DomoAregato14Bold
+  metric 17/13/24, advance 246 incl. the AY kern, ink row span 440..456); capture via
+  `analysis/_shot_loading.mjs` (atb_ui=loading probe) to `snapshots/loading_port.png`.

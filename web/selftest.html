@@ -268,6 +268,49 @@
     log("dialog button hover tints the label ivory only", hovIvory > 0 && hovTeal === 0,
       "teal=" + hovTeal + " ivory=" + hovIvory);
 
+    // Loading-screen caption regression: the "CLICK HERE TO PLAY!" caption
+    // (video1fps f_006..f_008, device ink rows 496..513 x 222..495) uses font
+    // slot 0x5d8 = DomoAregato14Bold at logical scale 1, baseline 456 — locked
+    // by constructor FUN_004104b0 (widget param_1[0x25] <- slot 0x5d8) and
+    // analysis/_wm_verify_caption.py.
+    await waitFor(() => RM.BF.isReady("DomoAregato14Bold"), 8000);
+    log("font metrics DomoAregato14Bold 17/13/24",
+      fd.DomoAregato14Bold.ascent === 17 && fd.DomoAregato14Bold.spaceWidth === 13 &&
+      fd.DomoAregato14Bold.imgH === 24,
+      [fd.DomoAregato14Bold.ascent, fd.DomoAregato14Bold.spaceWidth, fd.DomoAregato14Bold.imgH].join("/"));
+    const capStr = "CLICK HERE TO PLAY!";
+    const capIdx = {};
+    fd.DomoAregato14Bold.chars.forEach((c, i) => { capIdx[c] = i; });
+    let capAdv = 0;
+    for (let i = 0; i < capStr.length; i++) {
+      const c = capStr.charAt(i);
+      if (c === " ") { capAdv += fd.DomoAregato14Bold.spaceWidth; continue; }
+      capAdv += fd.DomoAregato14Bold.widths[capIdx[c]];
+      if (i + 1 < capStr.length && fd.DomoAregato14Bold.kerning) {
+        capAdv += fd.DomoAregato14Bold.kerning[c + capStr.charAt(i + 1)] || 0;
+      }
+    }
+    log("caption advance locks at 246 logical px (incl. AY kern -2)",
+      capAdv === 246 && RM.BF.measure("DomoAregato14Bold", capStr) === capAdv,
+      RM.BF.measure("DomoAregato14Bold", capStr));
+    dlgCtx.clearRect(0, 0, 640, 480);
+    RM.U.text(dlgCtx, "CLICK HERE TO PLAY!", 320, 456, {
+      bf: "DomoAregato14Bold", align: "center", color: "#b40000",
+    });
+    const rowInk = (y) => {
+      const d = dlgCtx.getImageData(196, y, 248, 1).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] > 200 && d[i] > 100 && d[i + 1] < 80 && d[i + 2] < 80) n++;
+      }
+      return n;
+    };
+    const capTop = rowInk(440), capLast = rowInk(455);
+    const above = rowInk(437), below = rowInk(458);
+    log("caption ink spans cap-top 440 to baseline 456",
+      capTop > 20 && capLast > 20 && above === 0 && below === 0,
+      [capTop, capLast, above, below].join("/"));
+
     // Classic game.
     const previousHints = RM.Storage.getSettings().hints;
     RM.Storage.saveSettings({ hints: true });
