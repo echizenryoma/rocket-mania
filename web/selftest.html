@@ -787,6 +787,64 @@
     const badge = w.document.getElementById("brandBadge");
     log("portal badge", !!badge && badge.href.indexOf("fun.aitobox.com") >= 0, badge && badge.href);
 
+    // Regression (white-tile bug): a re-mounted rocket must re-judge match<->rocket
+    // connectivity in real time. While a launched rocket is in flight its row has no
+    // right-side seed; when it re-mounts (state -> idle) the seed returns, so flow and
+    // ready must be recomputed without waiting for a player rotation. Before the fix the
+    // re-mount set no invalidation, so connected tiles kept a stale flow (white/gold)
+    // until the next interaction. showPause halts the rAF loop so we advance by hand.
+    app.startGame("classic", "easy", null, { noIntro: true });
+    app.showPause = true;
+    const remG = app.game;
+    remG.paused = false;
+    remG.timerStarted = false;
+    remG.target = 999; // stay away from level-clear progression
+    const remB = remG.board;
+    remB.phase = "idle";
+    remB.burn = null;
+    remB.igniteTimer = 0;
+    const remSet = (c, r, type, rot) => {
+      const t = remB.grid[r][c];
+      if (t) { t.type = type; t.rot = rot; t.item = null; t.burnt = false; t.flow = 0; t.rotAngle = 0; t.burn = 0; }
+    };
+    const remStubs = () => {
+      for (let r = 0; r < remB.rows; r++) for (let c = 0; c < remB.cols; c++) remSet(c, r, "stub", 0);
+    };
+    const remFlight = (row) => { // fast-forward an in-flight rocket until it re-mounts
+      remB.rockets[row].timer = 0.02;
+      for (let k = 0; k < 10; k++) {
+        remG.update(1 / 60);
+        if (remB.rockets[row].state === "idle") return true;
+      }
+      return false;
+    };
+
+    // (a) rocket-side-only row: white (flow 0) in flight, re-judged to red after re-mount.
+    remStubs();
+    const remRowA = 3;
+    remSet(0, remRowA, "stub", 1); // E only: no W opening -> no match seed
+    for (let c = 1; c < remB.cols; c++) remSet(c, remRowA, "straight", 1);
+    remB.rockets[remRowA].state = "launching";
+    remB.computeFlow();
+    log("remount re-judges connectivity: white in flight",
+      remB.grid[remRowA][remB.cols - 1].flow === 0, String(remB.grid[remRowA][remB.cols - 1].flow));
+    log("remount re-judges connectivity: re-mounted", remFlight(remRowA), remB.rockets[remRowA].state);
+    log("remount re-judges connectivity: white becomes red",
+      remB.grid[remRowA][remB.cols - 1].flow === 2, String(remB.grid[remRowA][remB.cols - 1].flow));
+
+    // (b) full match<->rocket row: gold (flow 1) in flight, re-judged to flow 3.
+    remStubs();
+    const remRowB = 6;
+    for (let c = 0; c < remB.cols; c++) remSet(c, remRowB, "straight", 1); // E|W: match + rocket
+    remB.rockets[remRowB].state = "launching";
+    remB.computeFlow();
+    log("remount re-judges connectivity: match-only in flight",
+      remB.grid[remRowB][0].flow === 1, String(remB.grid[remRowB][0].flow));
+    log("remount re-judges connectivity: re-mounted (full)", remFlight(remRowB), remB.rockets[remRowB].state);
+    log("remount re-judges connectivity: full circuit flows",
+      remB.grid[remRowB][0].flow === 3, String(remB.grid[remRowB][0].flow));
+    app.showPause = false;
+
     const failed = results.filter(r => !r.ok);
     document.title = failed.length ? "SELFTEST FAIL " + failed.length : "SELFTEST PASS";
     out.textContent = "RESULT: " + document.title + "\n" + results.map(r => (r.ok ? "PASS " : "FAIL ") + r.name + (r.info ? " :: " + r.info : "")).join("\n");

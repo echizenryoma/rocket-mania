@@ -686,7 +686,17 @@
         const rk = this.rockets[r];
         if (rk.state === "launching") {
           rk.timer -= dt;
-          if (rk.timer <= 0) { rk.state = "idle"; }
+          if (rk.timer <= 0) {
+            rk.state = "idle";
+            // The re-mounted rocket re-establishes the right-side (rocket) seed,
+            // so connectivity must be re-judged in real time. Without this the
+            // fallen/mounted row keeps its stale flow (white/gold) and never
+            // re-forms the match<->rocket circuit until the player rotates a tile.
+            // flowDirty is consumed by the idle/igniting path below (and by
+            // afterSettle when a burn/settle is still in flight), matching the
+            // invalidation used by dropTile and afterSettle.
+            this.flowDirty = true;
+          }
         }
       }
       if (this.phase === "burning") {

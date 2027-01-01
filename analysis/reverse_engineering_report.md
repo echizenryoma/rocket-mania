@@ -809,3 +809,59 @@ committed and decode their OGG candidates into `analysis/_xcorr_tmp/` on each ru
 - `analysis/_df_zoomclear.py` — right-side zoom montage of frames k = 70–101.
 - `analysis/_df_xcorr3.py` / `_df_xcorr4.py` — bgm_levelup/bgm_game correlation and RMS
   over the rank region (§31.3 items 2–3).
+
+## 32. Real-Time Connectivity Re-Evaluation After Fall & Rocket Re-Mount (2027-01-01)
+
+### 32.1 Symptom
+
+After tiles are eliminated and fall (post-burn gravity), tiles that are actually connected
+keep rendering white/stale instead of gold/red, and the match↔rocket circuit does not
+re-form until the player rotates a tile.
+
+### 32.2 Root-cause audit
+
+Tile color is derived from `computeFlow()` (`board.js:470`): src seed = `grid[r][0]` with a
+W opening (mask & 8) and `matches[r]` (`:482-487`); dst seed = `grid[r][cols-1]` with an
+E opening (mask & 2) **and `rk.state === "idle"`** (`:490-495`). flow 0 → white, 1 → gold,
+2 → red, 3 → gold/red split at the two BFS wave-fronts (`board_draw.js:247-260`).
+
+All three rocket-state transitions audited:
+
+1. `main.js:525` save restore → followed by `computeFlow()` at `:528` — covered.
+2. `board_burn.js:108` ignite → the row is consumed by the burn; `finishBurn` recomputes —
+   covered.
+3. `board.js:689` re-mount (`rk.state = "idle"`) — **the only gap**: the dst-seed
+   condition changed but nothing invalidated the flow, so the rocket side never
+   re-seeded and `ready` never re-formed.
+
+Every grid-mutation path was checked for `flowDirty` coverage: constructor (`:53`),
+`dropTile` (`:594`) and `afterSettle` (`:1230`) all set it, consumed at `:715` on the
+idle/igniting path. The re-mount branch was the sole mutation that altered a seeding
+condition without setting `flowDirty`.
+
+### 32.3 Fix
+
+`board.js:687-699`: the re-mount branch now sets `this.flowDirty = true`. The flag is
+consumed on the next idle/igniting frame (the same frame when the board is idle) and
+survives burning/settling early-returns until afterSettle/next idle — matching the
+existing invalidation pattern used by `dropTile` and `afterSettle`.
+
+### 32.4 Verification
+
+Scratch probe `web/_probe_flow.html` (deleted before commit) drives the game
+deterministically (`app.startGame` + `app.showPause = true` halts the rAF loop, then
+manual `g.update(1/60)`; `freshFlow(b)` recomputes and diffs per-tile flow):
+
+- s1 — full match↔rocket row: rocket in flight → flow 1 (stale gold); re-mount → flow 3.
+  PASS.
+- sW — rocket-side-only row reproducing the **white** symptom: col-0 stub rot 1 (E only,
+  no W opening → no match seed) plus straights to the rocket; rocket forced "launching" →
+  row flow 0 (white); re-mount → flow 2 (red). PASS.
+- s2 — cascade: burn clears a row, tiles fall, the re-mounted rocket auto-ignites the
+  re-formed circuit; board returns to idle with fresh flow on every tile. PASS.
+- s3/s4 — fuzz classic/arcade, 220 iterations each; invariant: no stale flow while
+  idle/igniting. PASS.
+
+`web/selftest.html` gains 6 regression assertions (remount re-judges connectivity: white
+in flight / re-mounted / white becomes red; match-only in flight / re-mounted (full) /
+full circuit flows). `node analysis/_run_selftest.mjs` → ALL PASS.
