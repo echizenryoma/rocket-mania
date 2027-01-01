@@ -585,7 +585,7 @@
       // 400 ticks (4.00s) @ 100 Hz; cue at tick 40 (timer=0x168), dragon enters & emits fire at tick 100 (timer=300).
       // Dragon starts at (200, -200), glides to (70, 310) (glideMode=1), angleVel=0.004.
       this.cinematic = {
-        t: 0, dur: 4.5, result,
+        t: 0, dur: 4.0, result,
         tickAccum: 0, tickCount: 0,
         fireStarted: false, roarCued: false, ended: false,
         clearedRows: 0,

@@ -475,6 +475,22 @@
     app.startGame("classic", "easy");
     await sleep(100);
     const pg = app.game;
+    // Spy on the audio surface for the clear/rank regression checks below:
+    // RocketMania.RWG 0x425940 fades the game music out at clear (no sting,
+    // no "levelup" BGM); the BGM only resumes at the next level start.
+    const progPlayLog = [], progMusicLog = [], progFadeLog = [];
+    const progOrigPlay = RM.Audio.play.bind(RM.Audio);
+    const progOrigPlayMusic = RM.Audio.playMusic.bind(RM.Audio);
+    const progOrigFade = RM.Audio.fadeMusicOut.bind(RM.Audio);
+    let progClearIdx = -1;
+    RM.Audio.play = (id, opts) => { progPlayLog.push(id); return progOrigPlay(id, opts); };
+    RM.Audio.playMusic = (k) => { progMusicLog.push(k); return progOrigPlayMusic(k); };
+    RM.Audio.fadeMusicOut = (d) => {
+      progFadeLog.push(d);
+      progClearIdx = progPlayLog.length; // levelClear fades before the cinematic starts.
+      return progOrigFade(d);
+    };
+    let progCineDur = -1;
     let progLaunches = 0;
     for (let i = 0; i < 12 && app.state === "playing"; i++) {
       const pboard = pg.board;
@@ -486,27 +502,88 @@
       progLaunches++;
       for (let k = 0; k < 220; k++) {
         pg.update(1 / 60);
+        if (app.state === "levelclear" && app.cinematic && progCineDur < 0) progCineDur = app.cinematic.dur;
         if (app.state !== "playing") break;
         if (pg.levelComplete && pg.levelClearTimer <= 0) break;
         if (!pg.levelComplete && pboard.phase === "idle") break;
       }
     }
+    // Let the settle gate fire the clear deterministically even if the last
+    // board needed more than the inner loop's 220 ticks to settle.
+    for (let k = 0; k < 400 && app.state === "playing" && pg.levelComplete; k++) pg.update(1 / 60);
     log("progression launches", progLaunches > 0, progLaunches);
     log("progression cinematic", app.state === "levelclear" || app.state === "levelup", app.state);
     let clearedDuringCinematic = false;
     for (let tick = 0; tick < 500 && app.state === "levelclear"; tick++) {
       app.updateCinematic(0.01);
-      if (app.state === "levelclear" && pg.board.countTiles() === 0) clearedDuringCinematic = true;
+      // The progressive sweep tops out at row 7; the final sweep at tick 400
+      // empties the board on the same tick as the rank cut (RWG 0x4164f0), so
+      // observe emptiness regardless of the state flip inside this call.
+      if (pg.board.countTiles() === 0) clearedDuringCinematic = true;
     }
-    log("cinematic clears before stats", clearedDuringCinematic, app.state + " tiles=" + pg.board.countTiles());
+    log("cinematic empties board at cut", clearedDuringCinematic, app.state + " tiles=" + pg.board.countTiles());
     log("cinematic clears all pipes", pg.board.countTiles() === 0, pg.board.countTiles());
     log("progression levelup", app.state === "levelup", app.state + " score=" + pg.score);
     log("progression target", pg.launchedThisLevel >= pg.target, pg.launchedThisLevel + "/" + pg.target);
+    const progClearWindow = progClearIdx >= 0 ? progPlayLog.slice(progClearIdx) : progPlayLog;
+    log("clear fades game music out", progFadeLog.length === 1 && progFadeLog[0] === 1,
+      JSON.stringify(progFadeLog));
+    log("cinematic lasts 4.0s (400 ticks)", progCineDur === 4, String(progCineDur));
+    log("clear cues level-up voice and dragon",
+      progClearWindow.includes("voiceLevelUp") && progClearWindow.includes("dragon"),
+      progClearWindow.join(","));
+    log("no tubetricks sting at clear", !progClearWindow.includes("sting1"),
+      progClearWindow.filter(i => i.indexOf("sting") === 0).join(",") || "none");
+    log("crowd applause ends the cinematic", progClearWindow.includes("crowd1"),
+      progClearWindow.includes("crowd1") ? "crowd1" : "missing");
+    log("no levelup bgm at clear or rank", !progMusicLog.includes("levelup"),
+      progMusicLog.join(",") || "none");
     app.invoke("nextLevel");
     await sleep(120);
     log("next level advances", app.state === "playing" && app.game.level === 2, app.game.level);
+    log("music resumes at next level", progMusicLog.includes("game"), progMusicLog.join(",") || "none");
+    RM.Audio.play = progOrigPlay;
+    RM.Audio.playMusic = progOrigPlayMusic;
+    RM.Audio.fadeMusicOut = progOrigFade;
     log("level 2 fresh grid", app.game.board.countTiles() === 54);
     log("level 2 has no scripted opener", !app.game.board.openingHint);
+
+    // Settle gate unit check (RocketMania.RWG 0x425490): an armed clear must
+    // wait for the board to settle instead of firing after a fixed delay.
+    const gateCalls = [];
+    const gate = Object.create(app.game);
+    gate.state = "playing";
+    gate.levelComplete = true;
+    gate.levelClearTimer = 5.0;
+    gate.mode = "classic";
+    gate.modeCfg = RM.CONFIG.MODES.classic;
+    gate.diff = RM.CONFIG.DIFFICULTY.easy;
+    gate.paused = false;
+    gate.timerStarted = true;
+    gate.ambientTimer = 999;
+    gate.fx = { update() {}, firework() {} };
+    gate.board = { phase: "burning", update() {} };
+    gate.levelClear = function () {
+      this.state = "levelclear"; // Mirror the real levelClear's state flip.
+      gateCalls.push(this.board ? this.board.phase : "none");
+    };
+    gate.update(1 / 60);
+    gate.update(1 / 60);
+    log("settle gate holds clear while burning", gateCalls.length === 0 && gate.state === "playing",
+      gateCalls.length + " calls");
+    gate.board.phase = "settling";
+    gate.update(1 / 60);
+    log("settle gate holds clear while settling", gateCalls.length === 0, gateCalls.length + " calls");
+    gate.board.phase = "idle";
+    gate.update(1 / 60);
+    log("settle gate fires clear when board idle", gateCalls.length === 1 && gateCalls[0] === "idle",
+      gateCalls.join(","));
+    gate.state = "playing";
+    gate.board.phase = "burning";
+    gate.levelClearTimer = 0.05;
+    for (let k = 0; k < 6; k++) gate.update(1 / 60);
+    log("fallback cap fires clear if board never settles",
+      gateCalls.length === 2 && gateCalls[1] === "burning", gateCalls.join(","));
 
     // Each connected horizontal row launches exactly one rocket. Keep effects
     // isolated so the fixture cannot change progress or the live audio mix.

@@ -702,3 +702,110 @@ probing the blurred video border row.
   to 0.00 logical px); `web/selftest.html` gains 4 caption assertions (DomoAregato14Bold
   metric 17/13/24, advance 246 incl. the AY kern, ink row span 440..456); capture via
   `analysis/_shot_loading.mjs` (atb_ui=loading probe) to `snapshots/loading_port.png`.
+
+## 31. Level-up cinematic audio & timing (video 00:58–01:03) (2027-01-01)
+
+The segment 00:56–01:06 is ONE continuous Level-1 sequence: lit-fuse board (00:56–00:58.5) →
+"Level Up!" banner + fire sweep from ~00:59.0 → dragon glide + roar through 01:02.5 → "Well
+Done!" rank/attic screen from 01:03.00 (frame-exact cut at 30 fps). Banner onset measured at
+the `t_090`→`t_092` frame-size jump (00:58.97–00:59.03, `analysis/_v_30/` frame `t_NNN` =
+00:56.0 + (NNN−1)/30 s); rank cut at the `t_211` size jump = 01:03.00.
+
+### 31.1 Clear trigger is settle-gated, not a fixed wait
+
+`0x425490` gates the clear on the board settle state: `board+0x530 != 2 && score >= 1 &&
+state ∉ {4,5} && board+0x530 == 1` → call `0x425940`. `0x425940` sets `board+0x44c = 500`
+(5.0 s tile jitter = the port's `clearShake`), state = 4, timer = 400, and calls
+`FUN_00416e50(snd, 0, ·)` — a music fade-out, NOT a new track. There is no dead wait: the
+clear fires the moment the board settles while the last volley's rockets may still be in
+flight.
+
+### 31.2 Music envelope semantics (`FUN_00416e50`)
+
+`FUN_00416e50(this, param_1, param_2)` sets the volume envelope `this+0xb4 =
+(-(param_1 != 0) & 0x18) − 0xc`: param_1 = 1 → +12 (fade-in), param_1 = 0 → −12 (fade-out).
+Callers: `0x416520` (music start, (1,100)), `0x416590` ((0,100)), `0x421f30` (pause),
+`0x425940` (clear → fade-out). An earlier claim that `0x4164f0` switches music at the rank
+dialog was WRONG: `0x4164f0` is the firework-object finalizer and `0x416470` the per-tick
+fire emitter; neither touches music.
+
+### 31.3 No BGM during the cinematic or on the rank screen (triple evidence)
+
+1. Binary: `0x425980` (timer 0 → state 5) and `0x40c2c0` (rank dialog) contain zero music
+   calls. Music resumes only at the next level start (`0x422120` → `FUN_00416520(snd, 1)`).
+2. FFT cross-correlation of `bgm_levelup` over the full rank region (01:03.0–01:16.9): mean
+   correlation −0.002 (`analysis/_df_xcorr4.py`).
+3. RMS profile: rank region 875–2336 vs `bgm_levelup` 5862 (`analysis/_df_xcorr3.py`).
+
+`bgm_levelup.ogg` = original "Tubetricks Level Up Loop One v01.ogg" (`build_audio.py:64`);
+it ships in the distribution but is never played in this sequence. The port keeps the asset
+and no longer calls `playMusic("levelup")`.
+
+### 31.4 Cinematic timeline (`0x426f40` @ 100 Hz, 400 ticks = 4.00 s)
+
+Tick 40 → voice 0x3a "Level Up 02"; tick 100 → dragon glide + roar; per-tick
+`FUN_00416470` fire sweep while timer < 300 (row sweep `0x428de0`,
+`floor((sweepY − 30) / 42)`); timer 0 → `FUN_00425980` → state 5 → rank dialog via
+`0x40c2c0` (voice 0x3f "Well Done" + board event 0x1c applause; type == 5 → 0x3d final
+rank). The rank cut lands exactly at tick 400, so the final row sweep and the cut share a
+tick (video: dragon visible only through 01:02.5).
+
+### 31.5 Sound table `0x4e6c48` and the sting elimination
+
+Table fully decoded via `read_bytes` (field `bytes_hex`): 0x12–0x17 = Firework Explosion
+01/03/04/05/06/07; 0x1b–0x1d = Crowd Applause 01/02/04; 0x23/0x24 = Tubetricks Sting
+One/Two; 0x32 = Explosion 01; 0x33 = Fuse Burning 01; 0x3a = voice Level Up 02; 0x3f =
+voice Well Done 01. An exhaustive search found NO sting playback at the clear. The port's
+`levelClear()` → `sfx("sting1")` was wrong; asset xcorr also peaked sting1 at 00:58.91,
+BEFORE the clear (`analysis/_df_clearx.py`).
+
+### 31.6 Clear-moment audio attribution: last-ignition apex tail
+
+The firework/crowd sound at ~00:59.15 is the tail of the LAST ignition (final volley
+rocket apex bursts + crowd ooh), not a separate clear-trigger SFX layer. Decisive evidence
+(`analysis/_df_clearx.py` sliding xcorr, 20 candidates + 2 positive controls;
+`analysis/_df_zoomclear.py` right-side frame montage k = 70–101): firework01/03/07 peaks
+00:59.18–00:59.22 ≈ onset 00:59.15; positive control voiceLevelUp @00:59.47 ≈ expected
+00:59.40 (tick 40 after the 00:59.0 banner); montage shows banner at k = 91 (00:59.0) and
+right-side bursts + "100" score popup at k ≈ 94–95 (00:59.07–00:59.13) = apex of the final
+volley. ⇒ No firework/applause cluster is added inside `levelClear()`; the existing apex
+SFX (`board_burn.js`) covers it once the clear is settle-gated (the board settles while
+the last rocket is still in flight, so the apex lands ~0.5 s after clear — matching the
+video). The tick-400 `crowd1` handler is kept.
+
+### 31.7 Port changes & verification
+
+- `game.js`: settle-gated clear driver — the armed clear fires when `board.phase ===
+  "idle"` (RWG 0x425490 gate), with a 5.0 s fallback cap so a non-settling board cannot
+  stall the transition; `onLaunch` arms the cap instead of the old fixed 2.4 s dead wait;
+  `levelClear()` calls `RM.Audio.fadeMusicOut(1.0)` and drops `sfx("sting1")` +
+  `playMusic("levelup")`. Timing safety: `board.launch()` sets `phase = "burning"` before
+  calling `game.onLaunch` (`board.js`), so the board is never idle when the flag is armed.
+- `audio.js`: new `A.fadeMusicOut(dur)` — WebAudio path ramps `musicGain` to 0.0001 and
+  stops the source behind a `musicGen`/source-identity gate; HTML path ramps `volume` via
+  rAF then pauses. `startMusicBuffer` now cancels scheduled gain automation so a track
+  started inside a fade window begins at full volume.
+- `main.js`: cinematic `dur` 4.5 → 4.0 (400 ticks @ 100 Hz); the rank cut now coincides
+  with the final row sweep exactly as in the original.
+- `selftest.html`: 13 new assertions — clear fades music out once (dur 1.0); cinematic
+  lasts 4.0 s; voiceLevelUp + dragon cues fire; no sting1 in the clear window; crowd1
+  ends the cinematic; no "levelup" BGM at clear or rank; music resumes ("game") at the
+  next level; board empties at the cut; settle-gate unit checks (holds while burning /
+  settling, fires when idle, fallback cap fires when the board never settles).
+- `node analysis/_run_selftest.mjs` → ALL PASS.
+
+### 31.8 Evidence regeneration
+
+The reference video is `video/video1.mkv` (workspace root, outside the port repo). The
+media extracts below are local scratch (regenerable, not committed); the scripts are
+committed and decode their OGG candidates into `analysis/_xcorr_tmp/` on each run:
+
+- Frames: `ffmpeg -ss 56 -i video/video1.mkv -vf fps=30 analysis/_v_30/t_%03d.png` —
+  frame `t_NNN` = 00:56.0 + (NNN−1)/30 s.
+- Audio: `ffmpeg -ss 55 -i video/video1.mkv -vn -ac 1 -ar 22050
+  analysis/_v_audio/seg_full.wav` — seg t + 55 s = video time (00:55.0 → end of video).
+- `analysis/_df_clearx.py` — sliding xcorr of 20 candidate SFX + 2 positive controls over
+  video 00:58.0–01:02.0 (§31.6 peaks) and the `_v_30` frame montage (§31 banner/onset).
+- `analysis/_df_zoomclear.py` — right-side zoom montage of frames k = 70–101.
+- `analysis/_df_xcorr3.py` / `_df_xcorr4.py` — bgm_levelup/bgm_game correlation and RMS
+  over the rank region (§31.3 items 2–3).

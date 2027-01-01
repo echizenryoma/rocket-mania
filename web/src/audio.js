@@ -344,6 +344,7 @@
       src.connect(A.musicGain || A.ctx.destination);
       src.start(0);
       A.musicSource = src;
+      if (A.musicGain && A.ctx) A.musicGain.gain.cancelScheduledValues(A.ctx.currentTime);
       applyGains();
     } catch (e) { useHtmlFallback(); }
   }
@@ -369,6 +370,51 @@
     A.musicGen++;
     stopCurrentMusic();
     A.musicKey = null;
+  };
+
+  // RocketMania.RWG FUN_00416e50(snd, 0, ·): fade the looping music out instead
+  // of a hard cut at level clear. The music key is cleared so the next
+  // playMusic() (next level start) begins fresh — in the original the BGM is
+  // silent through the cinematic and the rank screen.
+  A.fadeMusicOut = function (dur) {
+    dur = dur > 0 ? dur : 1.0;
+    const src = A.musicSource;
+    const el = A.musicEl;
+    A.musicKey = null;
+    if (!src && !el) return;
+    try {
+      if (A.ctx && A.musicGain) {
+        const now = A.ctx.currentTime;
+        const g = A.musicGain.gain;
+        const cur = A.muted ? 0 : A.musicVolume;
+        g.cancelScheduledValues(now);
+        g.setValueAtTime(cur, now);
+        g.linearRampToValueAtTime(0.0001, now + dur);
+        const gen = A.musicGen;
+        setTimeout(() => {
+          if (A.musicGen !== gen) return; // A new track already replaced it.
+          if (A.musicSource === src) {
+            try { src.stop(0); src.disconnect(); } catch (e) {}
+            A.musicSource = null;
+          }
+          applyGains(); // Restore full gain for the next track.
+        }, dur * 1000 + 60);
+      } else if (el) {
+        const start = A.muted ? 0 : A.musicVolume;
+        const t0 = Date.now();
+        const step = () => {
+          if (A.musicEl !== el) return; // Replaced by a new track.
+          const f = Math.max(0, 1 - (Date.now() - t0) / (dur * 1000));
+          el.volume = start * f;
+          if (f > 0) requestAnimationFrame(step);
+          else {
+            try { el.pause(); el.src = ""; } catch (e) {}
+            if (A.musicEl === el) A.musicEl = null;
+          }
+        };
+        requestAnimationFrame(step);
+      }
+    } catch (e) {}
   };
 
   A.setMusicVolume = function (v) {

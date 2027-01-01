@@ -186,6 +186,14 @@
       if (this.board) this.board.update(dt);
 
       if (this.levelComplete && this.state === "playing") {
+        // RocketMania.RWG 0x425490 settle gate (board+0x530 == 1): the clear is
+        // armed at the final launch and fires the moment the board settles, not
+        // after a fixed dead wait. The last volley's rockets can still be in
+        // flight; their apex firework/ooh SFX (board_burn) then land just after
+        // the cinematic starts, matching the original video (clear ~00:59.0,
+        // apex burst ~00:59.1). levelClearTimer is only a fallback cap so a
+        // board that never settles cannot stall the transition.
+        if (!this.board || this.board.phase === "idle") { this.levelClear(); return; }
         this.levelClearTimer -= dt;
         if (this.levelClearTimer <= 0) { this.levelClear(); return; }
       }
@@ -298,9 +306,11 @@
         // board.awardBonusMatches() (0x425490 -> 0x42aa40 -> 0x428d10 -> 0x423e20).
       }
       if (this.launchedThisLevel >= this.target && this.mode !== "strategy") {
-        // Let the burn / settle finish before the transition.
+        // Arm the level clear; the update driver fires it once the board settles
+        // (RocketMania.RWG 0x425490 settle gate), replacing the old fixed 2.4 s
+        // dead wait. levelClearTimer is a fallback cap only.
         this.levelComplete = true;
-        this.levelClearTimer = 2.4;
+        this.levelClearTimer = 5.0;
         if (this.board) this.board.levelComplete = true;
       }
     }
@@ -407,8 +417,12 @@
         stats, timeBonus, coinBonus, upgrades, nextRank: U.nextRank(this.score),
         rankKey: U.rankKey(this.score),
       };
-      RM.Audio.playMusic("levelup");
-      this.sfx("sting1", { volume: 0.7 });
+      // RocketMania.RWG 0x425940 -> FUN_00416e50(snd, 0, ·): fade the game music
+      // out at clear. The original plays NO tubetricks sting and NO "levelup" BGM
+      // here (bgm_levelup = Tubetricks Level Up Loop One is never used in this
+      // sequence); the firework/crowd sound at the clear moment comes from the
+      // final ignition's rocket apex (board_burn), not a separate clear SFX.
+      RM.Audio.fadeMusicOut(1.0);
       this.app.startLevelClearCinematic(this.result);
     }
 

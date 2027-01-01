@@ -11,7 +11,13 @@ The browser checks exercise the web port. No native execution trace was taken.
 The table at `0x4e6c48` contains 65 filename pointers, IDs 0x00 through 0x40.
 The original web map omitted 0x06, 0x1f and 0x21. Two pairs of crowd aliases
 share files, giving 67 keys for 65 distinct effects. The four existing web
-music tracks are separate. Their playback order was not audited.
+music tracks are separate. Playback-order audit (2027-01-01, RE report §31):
+`bgm_levelup.ogg` (original "Tubetricks Level Up Loop One v01") ships but is
+never played during the level-clear cinematic or the rank screen — the
+original fades the game BGM out at clear (`FUN_00416e50` param 0, called from
+`0x425940`) and resumes it only at the next level start (`0x422120`). The
+port mirrors this with `RM.Audio.fadeMusicOut`; the asset stays in the
+manifest for completeness.
 
 | Native evidence | Web behavior and limits |
 | --- | --- |
