@@ -82,6 +82,22 @@ every exported file appears in play.
   is used verbatim as the menu background: its baked grading matches the
   footage ((57,99,173) at (60,60) vs video (73,104,159)), so the earlier
   left-wall tint and vignette overlays were removed (RE report §28.3).
+- **Difficulty/Continue dialog slabs (procedural).** No sprite in the asset
+  dump carries the measured video palette: `dialogbutton.png` has a 2px
+  transparent margin and its bevel palette does not match the footage. The
+  slabs are drawn procedurally (`drawSlab`, RE report §29.1) from the native
+  corner template; `dialog.png` still supplies the 9-slice panel frame with
+  flat (175,171,162) interior. Fit evidence: `analysis/_wm_verify_diff.py`
+  42/42 against fresh `video1fps/f_013.png`/`f_014.png` captures
+  (port-exact probes tolerance 0, video probes ±9 for the HDR recording
+  lift). Two measurement notes: (1) the CONTINUE-SAVED-GAME ink window was
+  widened to x45 because the video predicate's ink starts at x59.6 on that
+  row — the left-edge predicate, not the geometry, erodes first; (2) the
+  footer verifier window y418..435 deliberately excludes the y442 bevel row
+  of the panel bottom edge. Residual: the f_014 EASY top border reads one
+  device row low on 52/52 columns (+0.9px from the lock, inside the 1px
+  compression-blur tolerance); EASY keeps y=152 and the verifier checks it
+  structurally (RE report §29.3).
 
 ## Loaded by the original but not drawn (documented judgment)
 

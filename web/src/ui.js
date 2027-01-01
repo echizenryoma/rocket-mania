@@ -501,114 +501,273 @@
       });
     }
 
+    // Procedural notched slab (see drawSlab). The dialogbutton.png sprite in
+    // the asset dump does not carry the measured video palette (weak sage
+    // border on the (184,179,173) fill), so both dialog buttons are drawn
+    // procedurally from the native corner template. The opts API is kept
+    // (bf/bfScale/color/hoverColor); hovering tints the LABEL only (ivory),
+    // never the slab fill — the f_014 EASY region probe settled this.
     drawSteppedDialogButton(ctx, assets, x, y, w, h, label, action, opts) {
       const o = opts || {};
       const p = this.app.pointer || { x: -99, y: -99 };
       const hover = U.hit(p.x, p.y, { x, y, w, h });
-      const dbtn = assets.get("dialogbutton");
-      ctx.save();
-      if (U.isImgValid(dbtn)) {
-        U.drawImageSafe(ctx, dbtn, x, y, w, h);
-        if (hover) {
-          ctx.fillStyle = "rgba(255,248,210,0.22)";
-          ctx.fillRect(x + 6, y + 4, w - 12, h - 8);
-        }
-      } else {
-        this.paperButton(ctx, x, y, w, h, "", hover, {});
-      }
+      this.drawSlab(ctx, x, y, w, h, hover);
       const sc = o.bfScale || 1;
-      U.text(ctx, label, x + w / 2, y + h / 2 + (RM.BF.ascent("Verdana12Bold") * sc) / 2, {
-        bf: "Verdana12Bold", scale: sc, align: "center",
-        color: hover ? "#1b584b" : "#3a786b",
+      const bf = o.bf || "ShowcardGothic22";
+      U.text(ctx, label, x + w / 2, y + h / 2 + (RM.BF.ascent(bf) * sc) / 2, {
+        bf: bf, scale: sc, align: "center",
+        color: hover ? (o.hoverColor || "#c3c3c3") : (o.color || "#5a8b7d"),
       });
-      ctx.restore();
       this.app.buttons.push({ x, y, w, h, action, cursor: "pointer" });
     }
 
+    // Difficulty slab: procedural notched rectangle measured on f_014. The
+    // silhouette follows dialogbutton.png's native corner template at native
+    // scale — a 4-row band inset 8px per side, joined to the full-width body
+    // by a 1-row step — but NO sprite in the asset dump carries the measured
+    // palette (weak sage border ~(122,138,124) on (184,179,173) fill, with
+    // the (187,185,179) inner highlight below the top border and inside the
+    // right border, mirroring dialogbutton.png's own bevel). So the slab is
+    // drawn procedurally; the notched corners are true cutouts and the
+    // panel's parchment shows through. Hover tints the LABEL only (ivory),
+    // never the slab fill — the EASY region probe on f_014 settled this.
+    drawSlab(ctx, x, y, w, h, hover) {
+      const IN = 8, BAND = 4, STEP = 2;
+      // Silhouette: body rect + top/bottom bands (inset IN, BAND rows) +
+      // STEP-row ledges between band and body. Built as stacked rects so
+      // every edge stays pixel-crisp (no stroke AA).
+      const P = [
+        [x + IN, y, w - 2 * IN, BAND],            // top band
+        [x + IN, y + h - BAND, w - 2 * IN, BAND], // bottom band
+        [x + 2, y + BAND, w - 4, STEP],           // top step ledge
+        [x + 2, y + h - BAND - STEP, w - 4, STEP], // bottom step ledge
+        [x, y + BAND + STEP, w, h - 2 * (BAND + STEP)], // body
+      ];
+      ctx.save();
+      ctx.fillStyle = "#b8b3ad"; // (184,179,173) measured fill
+      for (const [rx, ry, rw, rh] of P) ctx.fillRect(rx, ry, rw, rh);
+      // 1px sage border tracing the notched silhouette (core range measured
+      // (114..134, 129..149, 114..134); CANCEL's bottom reads weaker but is
+      // the same palette at a different AA phase). Top/bottom edges span the
+      // band (measured core x48..379.5 on MEDIUM = IN+1 .. w-IN-2); band
+      // sides run one row past the band into the step so the corner stays
+      // connected; the step runs border only the notch-side segments (the
+      // middle sits under the filled band and is interior).
+      ctx.fillStyle = "#7a8a7c"; // (122,138,124)
+      const B = [
+        [x + IN + 1, y, w - 2 * IN - 2, 1],        // top edge
+        [x + IN, y + 1, 1, BAND],                  // top band sides (+1 row into step)
+        [x + w - IN - 1, y + 1, 1, BAND],
+        [x + 2, y + BAND, IN - 2, 1],              // top step runs (notch side)
+        [x + w - IN, y + BAND, IN - 2, 1],
+        [x + 2, y + BAND + 1, 1, STEP - 1],        // step inner drops
+        [x + w - 3, y + BAND + 1, 1, STEP - 1],
+        [x, y + BAND + STEP, 1, h - 2 * (BAND + STEP)],   // body sides
+        [x + w - 1, y + BAND + STEP, 1, h - 2 * (BAND + STEP)],
+        [x + 2, y + h - BAND - STEP, 1, STEP],     // bottom step inner drops
+        [x + w - 3, y + h - BAND - STEP, 1, STEP],
+        [x + 2, y + h - BAND - 1, IN - 2, 1],      // bottom step runs
+        [x + w - IN, y + h - BAND - 1, IN - 2, 1],
+        [x + IN, y + h - BAND - 1, 1, BAND + 1],   // bottom band sides (+1 row up)
+        [x + w - IN - 1, y + h - BAND - 1, 1, BAND + 1],
+        [x + IN + 1, y + h - 1, w - 2 * IN - 2, 1], // bottom edge
+      ];
+      for (const [rx, ry, rw, rh] of B) ctx.fillRect(rx, ry, rw, rh);
+      // Inner bevel highlights (dialogbutton.png has bright rows/cols inside
+      // the top and right borders): measured (187,185,179) row below the top
+      // border (MEDIUM y215 = y+2) and a bright column inside the right
+      // border (x386..388 = w-4..w-2), body rows only.
+      ctx.fillStyle = "#bbb9b3"; // (187,185,179)
+      ctx.fillRect(x + IN + 1, y + 2, w - 2 * IN - 2, 1);
+      ctx.fillRect(x + w - 4, y + BAND + STEP, 3, h - 2 * (BAND + STEP));
+      ctx.restore();
+    }
+
+    // Shared dialog panel (ContinueDialog f_013 / DifficultyDialog f_014).
+    // Structure decoded on the video cross-sections: edge cells = 8px border
+    // (video y30..38 / x6..13) + 2px bevel (y39..40 / x14..15); corner cells
+    // = 12px L-shaped border tab + diagonal bevel (inset 12..15) — the video
+    // corners MATCH dialog.png's native 16x16 corner cells. The ONLY mismatch
+    // is the interior: the video is flat (175,171,162) #AFABA2, not
+    // dialog.png's parchment. So: 9-slice the ring at native scale (corners
+    // native, edges stretched on one axis only — a uniform stretch would
+    // fatten the 8px border to ~18px), then paint the flat interior from
+    // inset 10 (past border+bevel, covering the edge-cell parchment band at
+    // inset 10..15 and the stretched center), then redraw the four corner
+    // cells on top so corners keep their tab + bevel.
+    drawDialogPanel(ctx, assets, dx, dy, dw, dh) {
+      const dlg = assets.get("dialog");
+      if (U.isImgValid(dlg)) {
+        const c = 16, iw = dlg.naturalWidth, ih = dlg.naturalHeight;
+        const cells = [
+          [0, 0, c, c, dx, dy, c, c],
+          [c, 0, iw - 2 * c, c, dx + c, dy, dw - 2 * c, c],
+          [iw - c, 0, c, c, dx + dw - c, dy, c, c],
+          [0, c, c, ih - 2 * c, dx, dy + c, c, dh - 2 * c],
+          [c, c, iw - 2 * c, ih - 2 * c, dx + c, dy + c, dw - 2 * c, dh - 2 * c],
+          [iw - c, c, c, ih - 2 * c, dx + dw - c, dy + c, c, dh - 2 * c],
+          [0, ih - c, c, c, dx, dy + dh - c, c, c],
+          [c, ih - c, iw - 2 * c, c, dx + c, dy + dh - c, dw - 2 * c, c],
+          [iw - c, ih - c, c, c, dx + dw - c, dy + dh - c, c, c],
+        ];
+        for (const [sx, sy, sw, sh, ox, oy, ow, oh] of cells) {
+          U.drawFrameSafe(ctx, dlg, sx, sy, sw, sh, ox, oy, ow, oh);
+        }
+        // Flat video interior (4 clean probes: (175,171,162)); the (130,158,143)
+        // probe at (100,460) is dragon-aura/edge and ignored.
+        ctx.fillStyle = "#AFABA2";
+        ctx.fillRect(dx + 10, dy + 10, dw - 20, dh - 20);
+        // Redraw native corner cells so the flat fill does not eat the
+        // corner border tab (rows/cols 0..11) or the diagonal bevel (12..15).
+        const corners = [
+          [0, 0, dx, dy],
+          [iw - c, 0, dx + dw - c, dy],
+          [0, ih - c, dx, dy + dh - c],
+          [iw - c, ih - c, dx + dw - c, dy + dh - c],
+        ];
+        for (const [sx, sy, ox, oy] of corners) {
+          U.drawFrameSafe(ctx, dlg, sx, sy, c, c, ox, oy, c, c);
+        }
+      } else {
+        this.panel(dx, dy, dw, dh, { c1: "#d8d1be", c2: "#cec7b4", c3: "#c0b8a2", border: "#2f6d61", borderW: 6, r: 6 });
+      }
+    }
+
     drawContinue() {
-      // Exact Sexy::ContinueDialog (0x402630, 0x402ba0, 0x402b20) + video1.mkv diff_04.png
+      // Exact Sexy::ContinueDialog (0x402630, 0x402ba0, 0x402b20), pixel-
+      // aligned to video1.mkv f_013 (content scale 1.125). Identical wide
+      // parchment panel + dragon framing as the DifficultyDialog; f_013 is
+      // the non-hover state (arrow cursor, nothing hovered). No dim overlay,
+      // no vignette: the f_013 sky probes match selectback.png undimmed.
       const app = this.app, ctx = app.ctx, assets = app.assets;
       const bg = assets.get("selectback");
       U.coverImage(ctx, bg, 0, 0, 640, 480);
-      ctx.fillStyle = "rgba(6,18,22,0.18)"; ctx.fillRect(0, 0, 640, 480);
 
-      // Left-side parchment dialog.png (4, 26, 314, 424)
-      const dx = 4, dy = 26, dw = 314, dh = 424;
-      const dlg = assets.get("dialog");
-      if (U.isImgValid(dlg)) U.drawImageSafe(ctx, dlg, dx, dy, dw, dh);
-      else this.panel(dx, dy, dw, dh, { c1: "#d8d1be", c2: "#cec7b4", c3: "#c0b8a2", border: "#2f6d61", borderW: 6, r: 6 });
+      // Panel edge census (f_013/f_014): left border video x6..13, right
+      // x470..476 (x477 dark AA), top y30..38, bottom y500..506 -> logical
+      // rect (5, 27, 418, 423); right edge 423 puts the panel center at 214,
+      // which the title and body ink-center fits independently confirm.
+      this.drawDialogPanel(ctx, assets, 5, 27, 418, 423);
 
-      const cx = dx + dw / 2;
-      U.text(ctx, this.t("continueTitle"), cx, dy + 65, {
-        bf: "ShowcardGothic22", align: "center", color: "#215c50",
+      const cx = 5 + 418 / 2; // 214, panel center
+
+      // Title: ShowcardGothic22 (REA font slot 0x5c8) at native scale 1.0,
+      // natural letter-spacing (no tracking). Correlation fit over the f_013
+      // title ink with merged glyph runs: baseline B=91.5 is best (corr
+      // 0.968; center cross-check CONTINUE? X0=136 -> cx 214.5). Color
+      // (47,101,84) = #2f6554.
+      U.text(ctx, this.t("continueTitle"), cx, 91.5, {
+        bf: "ShowcardGothic22", align: "center", color: "#2f6554",
       });
-      U.text(ctx, this.t("continueLine1"), cx, dy + 118, { bf: "Verdana12Bold", align: "center", color: "#386b60" });
-      U.text(ctx, this.t("continueLine2"), cx, dy + 144, { bf: "Verdana12Bold", align: "center", color: "#386b60" });
-      U.text(ctx, this.t("continueLine3"), cx, dy + 170, { bf: "Verdana12Bold", align: "center", color: "#386b60" });
-      U.text(ctx, this.t("continueLine4"), cx, dy + 216, { bf: "Verdana12Bold", align: "center", color: "#386b60" });
 
+      // Body: Verdana12Bold (REA font slot 0x5c0) at native scale 1.0.
+      // Correlation fits of the four ink rows peak at baselines
+      // [151.5, 181.5, 211.5, 261.5] (corr 0.96-0.99; pitches 30/30/50).
+      // Color #2f6554, same dark teal as the title.
+      const body = {
+        bf: "Verdana12Bold", align: "center", color: "#2f6554",
+      };
+      const baselines = [151.5, 181.5, 211.5, 261.5];
+      const keys = ["continueLine1", "continueLine2", "continueLine3", "continueLine4"];
+      for (let i = 0; i < keys.length; i++) {
+        U.text(ctx, this.t(keys[i]), cx, baselines[i], body);
+      }
+
+      // Slabs measured on the f_013 corner dumps: body left border video x44
+      // -> logical 39, band edge x53 (= 39 + IN), width 351; NEW GAME
+      // (39, 303, 351, 48) and CONTINUE SAVED GAME (39, 363, 351, 48),
+      // pitch 60. Labels: ShowcardGothic22 native scale (REA slot 0x5c8);
+      // baseline formula B = y + h/2 + ascent*sc/2 verified on all 6 slabs.
+      // Hover tints the LABEL only (ivory), never the slab fill.
       const mode = app.pendingMode || "classic";
-      this.drawSteppedDialogButton(ctx, assets, dx + 26, dy + dh - 150, dw - 52, 48,
-        this.t("newGameBtn"), () => { app.state = "difficulty"; }, { fontSize: 18 });
-      this.drawSteppedDialogButton(ctx, assets, dx + 26, dy + dh - 90, dw - 52, 48,
-        this.t("continueSavedBtn"), () => { app.resumeSavedGame(mode); }, { fontSize: 16 });
+      const btn = {
+        color: "#5a8b7d", hoverColor: "#c3c3c3",
+      };
+      this.drawSteppedDialogButton(ctx, assets, 39, 303, 351, 48,
+        this.t("newGameBtn"), () => { app.state = "difficulty"; }, btn);
+      this.drawSteppedDialogButton(ctx, assets, 39, 363, 351, 48,
+        this.t("continueSavedBtn"), () => { app.resumeSavedGame(mode); }, btn);
 
-      // Footer summary matching 0x402ba0: "( Level %d, Score %d, Difficulty %s )"
+      // Footer summary "( Level %d, Score %d, Difficulty %s )": Arial10 at
+      // native scale — the only candidate whose height-implied (1.03) and
+      // width-implied (0.99) scales agree (ink 218.7 x 13.3 logical vs
+      // advance 221, paren span 13). Ink video y473..487, gray core
+      // (129,138,127) -> baseline ~431.
       const sv = app.pendingSaved || { level: 1, score: 0, difficulty: "easy" };
       const diffLbl = this.t(C.DIFFICULTY[sv.difficulty || "easy"].labelKey);
       const summary = mode === "strategy"
         ? this.t("savedSummaryNoLvl", { s: sv.score || 0, d: diffLbl })
         : this.t("savedSummary", { l: sv.level || 1, s: sv.score || 0, d: diffLbl });
-      U.text(ctx, summary, cx, dy + dh - 18, {
-        bf: "Arial10", align: "center", color: "#5a726c",
+      U.text(ctx, summary, cx, 431, {
+        bf: "Arial10", align: "center", color: "#818a7f",
       });
 
-      // Dragon floating beside dialog overlapping its right edge (exact diff_04.png framing)
-      this.drawDragon(ctx, assets, 232, 66, 0.96, app.time, {
+      // Dragon floating beside dialog overlapping its right edge, drawn last
+      // so its whisker glow washes over the panel border — same framing as
+      // the DifficultyDialog on f_013.
+      this.drawDragon(ctx, assets, 412, 98, 0.99, app.time, {
         head: "talkinghead", aura: true, talking: (app.dragonTalkUntil || 0) > app.time,
       });
-      this.vignette(ctx);
     }
 
     drawDifficulty() {
-      // Exact Sexy::DifficultyDialog (0x404380, 0x404b20, 0x404a70) + video1.mkv diff_06.png
+      // Exact Sexy::DifficultyDialog (0x404380, 0x404b20, 0x404a70), pixel-
+      // aligned to video1.mkv f_014 (content scale 1.125): a WIDE parchment
+      // panel, four notched slabs, ShowcardGothic22 labels, and the dragon
+      // hovering at the right edge with its whisker glow washing over the
+      // panel border (so it is drawn last). No dim overlay: the f_014 sky
+      // probes match selectback.png undimmed (same call as the menu).
       const app = this.app, ctx = app.ctx, assets = app.assets;
       const bg = assets.get("selectback");
       U.coverImage(ctx, bg, 0, 0, 640, 480);
-      ctx.fillStyle = "rgba(6,18,22,0.18)"; ctx.fillRect(0, 0, 640, 480);
 
-      // Left-side parchment dialog.png (4, 26, 314, 424)
-      const dx = 4, dy = 26, dw = 314, dh = 424;
-      const dlg = assets.get("dialog");
-      if (U.isImgValid(dlg)) U.drawImageSafe(ctx, dlg, dx, dy, dw, dh);
-      else this.panel(dx, dy, dw, dh, { c1: "#d8d1be", c2: "#cec7b4", c3: "#c0b8a2", border: "#2f6d61", borderW: 6, r: 6 });
+      // Panel edge census (f_013/f_014): left border video x6..13, right
+      // x470..476 (x477 dark AA), top y30..38, bottom y500..506 -> logical
+      // rect (5, 27, 418, 423); center x 214 (title and body ink-center
+      // fits agree independently).
+      this.drawDialogPanel(ctx, assets, 5, 27, 418, 423);
 
-      const cx = dx + dw / 2;
-      U.text(ctx, this.t("difficultyTitle"), cx, dy + 65, {
-        bf: "ShowcardGothic22", align: "center", color: "#215c50",
+      const cx = 5 + 418 / 2;
+      // Title: ShowcardGothic22 (REA font slot 0x5c8) native scale 1.0, no
+      // tracking. Correlation fit on the f_014 title ink (merged runs):
+      // baseline B=91.5 best (corr 0.968); DIFFICULTY X0=129.75 -> implied
+      // center 214.75, panel center 214. Color #2f6554.
+      U.text(ctx, this.t("difficultyTitle"), cx, 91.5, {
+        bf: "ShowcardGothic22", align: "center", color: "#2f6554",
       });
 
+      // Slabs locked from the f_013/f_014 corner dumps: body left border
+      // video x44 -> logical 39, band edge x53 (= 39 + IN), width 351.
+      // EASY (39, 152, 351, 50), MEDIUM (39, 213, 351, 48), HARD
+      // (39, 272, 351, 49); CANCEL is shorter: (39, 368, 351, 37). Labels:
+      // ShowcardGothic22 native scale (REA slot 0x5c8); baseline formula
+      // B = y + h/2 + ascent*sc/2 verified on all 6 slabs. Hover tints the
+      // LABEL only (ivory) — f_014 EASY is hovered and shows ivory text.
       const mode = app.pendingMode || "classic";
+      const btn = {
+        color: "#5a8b7d", hoverColor: "#c3c3c3",
+      };
       const rows = [
-        ["easy", dy + dh - 300, 48],
-        ["medium", dy + dh - 240, 48],
-        ["hard", dy + dh - 180, 48],
+        ["easy", 152, 50],
+        ["medium", 213, 48],
+        ["hard", 272, 49],
       ];
       for (const [d, ry, rh] of rows) {
         const cfg = C.DIFFICULTY[d];
-        this.drawSteppedDialogButton(ctx, assets, dx + 26, ry, dw - 52, rh,
+        this.drawSteppedDialogButton(ctx, assets, 39, ry, 351, rh,
           this.t(cfg.labelKey).toUpperCase(),
           (function (dd) { return function () { app.startGame(mode, dd); }; })(d),
-          { fontSize: 20 });
+          btn);
       }
-      this.drawSteppedDialogButton(ctx, assets, dx + 26, dy + dh - 85, dw - 52, 42,
-        this.t("cancel").toUpperCase(), "menu", { fontSize: 18 });
+      this.drawSteppedDialogButton(ctx, assets, 39, 368, 351, 37,
+        this.t("cancel").toUpperCase(), "menu", btn);
 
-      // Dragon floating right next to dialog (exact diff_06.png framing)
-      this.drawDragon(ctx, assets, 304, 108, 0.96, app.time, {
+      // Dragon: crimson bbox on f_014 x 419.6..585.8 y 65.8..379.6; first
+      // port capture at (416, 98, 0.96) landed x 422..590.5 y 64..369 ->
+      // nudge left 4px and scale to 0.99 to match the tail depth.
+      this.drawDragon(ctx, assets, 412, 98, 0.99, app.time, {
         head: "talkinghead", aura: true, talking: (app.dragonTalkUntil || 0) > app.time,
       });
-      this.vignette(ctx);
     }
 
     drawPlaying() {

@@ -112,6 +112,7 @@
         shadowY: o.shadowY,
         scale: o.scale,
         alpha: o.alpha,
+        spacing: o.spacing,
       });
       return;
     }

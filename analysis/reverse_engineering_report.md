@@ -602,3 +602,79 @@ cursors with hotspots (11,4) and (15,10) stored at app+0x41c/app+0x420;
   which tears down the CDP target and hangs the capture.
 * `web/selftest.html` asserts six slabs including `highscores`; full pass via
   `analysis/_run_selftest.mjs`.
+
+## 29. Difficulty & Continue Dialog Pixel Alignment (2027-01-01)
+
+Deepening pass over §17: both dialogs were re-measured against the fresh
+`video1fps` captures (`f_013.png` Continue, `f_014.png` Difficulty, 960x540,
+content x 0..720 = logical 640x480 at device scale 1.125) and rebuilt to
+pixel lock. The recording was captured with HDR enabled on an SDR-only
+binary, so video colours carry a lift plus compression bleed; the port side
+is verified exact (tolerance 0) and the video side with ±9 per channel.
+
+### 29.1 Binary layout (`FUN_00404a70`)
+
+* `FUN_00404a70` is the `Sexy::DifficultyDialog` slab layout routine: it
+  computes the EASY/MEDIUM/HARD/CANCEL button rects from the dialog rect
+  using the `h-300`/`h-240`/`h-180`/`h-85` offsets already recovered in §17.
+  Hover handling does not live there — it is inside the button vtable draw
+  function, which repaints the slab in its roll state.
+* `dialogbutton.png` carries a 2px transparent margin in the asset dump and
+  no sprite in the dump carries the measured video palette (weak sage border
+  ~(122,138,124) on (184,179,173) fill with the (187,185,179) inner
+  highlight). Both dialogs therefore draw their slabs procedurally from the
+  native corner template at native scale (`drawSlab`: IN=8, BAND=4, STEP=2;
+  notched corners are true cutouts so the panel shows through). The 9-slice
+  `dialog.png` ring is still used for the panel frame, with flat (175,171,162)
+  interior from inset 10 and the native corner cells redrawn on top.
+
+### 29.2 Video measurements (logical coordinates, scale 1.0)
+
+* Panel: (5,27,418,423), content centre x=214. Footer Arial10 `#818a7f`
+  baseline y=431; the verifier samples y418..435, which deliberately
+  excludes the y442 bevel row of the panel's bottom edge.
+* Title ShowcardGothic22 scale 1 `#2f6554`, baseline y=91.5, centred
+  x=214. Continue body Verdana12Bold scale 1 `#2f6554`, baselines
+  151.5/181.5/211.5/261.5 (dy=0 on all four).
+* Slabs x=39 w=351: Continue NEW GAME (39,303,351,48) and CONTINUE SAVED
+  GAME (39,363,351,48); Difficulty EASY (39,152,351,50), MEDIUM
+  (39,213,351,48), HARD (39,272,351,49), CANCEL (39,368,351,37).
+* Labels ShowcardGothic22 scale 1, resting `#5a8b7d`, hover `#c3c3c3` —
+  hover tints the LABEL only, never the slab fill (settled by an f_014 EASY
+  region probe). Baseline = `y + h/2 + ascent*sc/2`.
+* The peeking dragon is drawn last at (412,98) scale 0.99.
+* Font slot locks re-confirmed against `font_data.js`: title slot `0x5c8` =
+  ShowcardGothic22 (ascent 23, spaceWidth 6, imgH 29), body `0x5c0` =
+  Verdana12Bold (16/6/19), footer `0x5bc` = Arial10 (ascent 12, spaceWidth
+  4, imgH 15) — all native scale 1.0.
+
+### 29.3 EASY hover-border residual (resolved, no code change)
+
+A full-width border scan of f_014 found the EASY top border one device row
+lower than the locked geometry on 52/52 sampled columns (deviation 172 vs
+the locked row on every column), while MEDIUM matched on 50/52. That is an
+offset of +0.9px (EASY) / +0.3px (MEDIUM) from the locks — inside the 1px
+compression-blur tolerance of the HDR recording; the earlier "+1.8px"
+reading was a single-column artifact. EASY keeps y=152 unchanged, and
+`analysis/_wm_verify_diff.py` verifies EASY structurally (fill/border/
+highlight/notch probes at exact coordinates plus ink-alignment) instead of
+probing the blurred video border row.
+
+### 29.4 Verification
+
+* `analysis/_wm_verify_diff.py`: 42/42 PASS — family A ink alignment (9
+  text blocks, dx≤1.5/dy≤2.0/overlap≥0.5), family B port-exact colour
+  probes (17, tolerance 0), family C video loose probes (8, ±9 per channel),
+  family D panel teal-band presence (8). Ground truth:
+  `snapshots/video1fps/f_013.png`/`f_014.png` vs
+  `snapshots/continue_port.png`/`difficulty_port_hover.png` captured by
+  `analysis/_shot_continue.mjs`/`_shot_difficulty.mjs`.
+* The original Sexy::Font atlases bake glyph cores at alpha 253 (the
+  ShowcardGothic22 alpha histogram peaks at 253 with 17205 px), so ink
+  composited over an opaque fill lands ±1 per channel off the pure tint.
+  `web/selftest.html` compares label tints with ±2 tolerance for this
+  reason; exact-match assertions would be wrong against the source art.
+* `web/selftest.html` regression block (font metrics, space/letter-spacing
+  advances, slab fill/border/highlight/notch cutout, panel flat interior +
+  native teal corner, resting/hover label tints): full pass via
+  `analysis/_run_selftest.mjs` (now accepts an optional page argument).

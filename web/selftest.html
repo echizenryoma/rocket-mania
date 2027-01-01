@@ -168,6 +168,106 @@
     log("i18n english-only", RM.I18N.lang === "en");
     log("i18n translate", RM.I18N.t("score") !== "score" && RM.I18N.t("rankDragon") !== "rankDragon");
 
+    // Dialog regression: original bitmap-font metrics (REA slots 0x5c8
+    // ShowcardGothic22 / 0x5c0 Verdana12Bold / 0x5bc Arial10, native scale
+    // 1.0), the letter-spacing advance used by the title, the procedural
+    // notched slab, and the 9-slice dialog panel — all measured on video1.mkv
+    // f_013/f_014 and locked by analysis/_wm_verify_diff.py.
+    await waitFor(() => RM.BF.isReady("ShowcardGothic22") &&
+      RM.BF.isReady("Verdana12Bold") && RM.BF.isReady("Arial10"), 8000);
+    const fd = RM.FONT_DATA;
+    log("font metrics ShowcardGothic22 23/6/29",
+      fd.ShowcardGothic22.ascent === 23 && fd.ShowcardGothic22.spaceWidth === 6 &&
+      fd.ShowcardGothic22.imgH === 29,
+      [fd.ShowcardGothic22.ascent, fd.ShowcardGothic22.spaceWidth, fd.ShowcardGothic22.imgH].join("/"));
+    log("font metrics Verdana12Bold 16/6/19",
+      fd.Verdana12Bold.ascent === 16 && fd.Verdana12Bold.spaceWidth === 6 &&
+      fd.Verdana12Bold.imgH === 19,
+      [fd.Verdana12Bold.ascent, fd.Verdana12Bold.spaceWidth, fd.Verdana12Bold.imgH].join("/"));
+    log("font metrics Arial10 ascent 12", fd.Arial10.ascent === 12, fd.Arial10.ascent);
+    log("space advances by spaceWidth",
+      RM.BF.measure("ShowcardGothic22", "A B") ===
+        RM.BF.measure("ShowcardGothic22", "A") + fd.ShowcardGothic22.spaceWidth +
+        RM.BF.measure("ShowcardGothic22", "B"),
+      RM.BF.measure("ShowcardGothic22", "A B"));
+    log("letter-spacing adds constant advance",
+      RM.BF.measure("ShowcardGothic22", "AV", 2) -
+        RM.BF.measure("ShowcardGothic22", "AV") === 2,
+      RM.BF.measure("ShowcardGothic22", "AV") + "->" +
+        RM.BF.measure("ShowcardGothic22", "AV", 2));
+
+    const dlgCanvas = document.createElement("canvas");
+    dlgCanvas.width = 640;
+    dlgCanvas.height = 480;
+    const dlgCtx = dlgCanvas.getContext("2d", { willReadFrequently: true });
+    const dlgApp = {
+      ctx: dlgCtx, assets: app.assets, pointer: { x: -99, y: -99 },
+      buttons: [], time: 0, pendingMode: "classic",
+    };
+    const dlgUI = Object.create(app.ui);
+    dlgUI.app = dlgApp;
+    const pxAt = (x, y) => Array.from(dlgCtx.getImageData(x, y, 1, 1).data);
+
+    // Slab geometry from the f_014 EASY slab (39, 152, 351, 50).
+    dlgUI.drawSlab(dlgCtx, 39, 152, 351, 50, false);
+    const slabFill = pxAt(60, 175);
+    const slabBorderT = pxAt(214, 152);
+    const slabBorderS = pxAt(39, 175);
+    const slabHilite = pxAt(214, 154);
+    const slabHiCol = pxAt(387, 175);
+    const slabNotch = pxAt(41, 153);
+    log("slab fill is #b8b3ad", slabFill.join() === "184,179,173,255", slabFill.join());
+    log("slab border is #7a8a7c on top and sides",
+      slabBorderT.join() === "122,138,124,255" && slabBorderS.join() === "122,138,124,255",
+      slabBorderT.join() + " " + slabBorderS.join());
+    log("slab inner highlight is #bbb9b3 below top border and inside right border",
+      slabHilite.join() === "187,185,179,255" && slabHiCol.join() === "187,185,179,255",
+      slabHilite.join() + " " + slabHiCol.join());
+    log("slab notch corners are true cutouts", slabNotch[3] === 0, slabNotch.join());
+
+    // Panel: 9-slice ring at native scale + flat #AFABA2 interior from inset
+    // 10, native corner cells redrawn on top.
+    dlgCtx.clearRect(0, 0, 640, 480);
+    dlgUI.drawDialogPanel(dlgCtx, app.assets, 5, 27, 418, 423);
+    const panelA = pxAt(214, 250);
+    const panelB = pxAt(20, 250);
+    const panelCorner = pxAt(7, 29);
+    log("dialog panel interior is flat #AFABA2",
+      panelA.join() === "175,171,162,255" && panelB.join() === "175,171,162,255",
+      panelA.join() + " " + panelB.join());
+    log("dialog panel corner keeps the native teal tab",
+      panelCorner[1] > panelCorner[0] + 25 && panelCorner[0] < 120,
+      panelCorner.join());
+
+    // Label tint: resting #5a8b7d, hover #c3c3c3 — the slab fill never tints.
+    // The original atlases bake glyph cores at alpha 253 (ShowcardGothic22
+    // alpha histogram: 17205 px at 253), so ink composited over the slab fill
+    // lands at +/-1 per channel of the pure tint; compare with tolerance.
+    const btnOpts = { color: "#5a8b7d", hoverColor: "#c3c3c3" };
+    const countInk = (rgb) => {
+      const d = dlgCtx.getImageData(120, 160, 200, 34).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] === 0) continue;
+        if (Math.abs(d[i] - rgb[0]) <= 2 && Math.abs(d[i + 1] - rgb[1]) <= 2 &&
+            Math.abs(d[i + 2] - rgb[2]) <= 2) n++;
+      }
+      return n;
+    };
+    dlgUI.drawSteppedDialogButton(dlgCtx, app.assets, 39, 152, 351, 50, "EASY", "easy", btnOpts);
+    const restTeal = countInk([90, 139, 125]);
+    const restIvory = countInk([195, 195, 195]);
+    dlgCtx.clearRect(0, 0, 640, 480);
+    dlgApp.pointer = { x: 214, y: 175 };
+    dlgUI.drawSteppedDialogButton(dlgCtx, app.assets, 39, 152, 351, 50, "EASY", "easy", btnOpts);
+    const hovTeal = countInk([90, 139, 125]);
+    const hovIvory = countInk([195, 195, 195]);
+    dlgApp.pointer = { x: -99, y: -99 };
+    log("dialog button resting label is #5a8b7d", restTeal > 0 && restIvory === 0,
+      "teal=" + restTeal + " ivory=" + restIvory);
+    log("dialog button hover tints the label ivory only", hovIvory > 0 && hovTeal === 0,
+      "teal=" + hovTeal + " ivory=" + hovIvory);
+
     // Classic game.
     const previousHints = RM.Storage.getSettings().hints;
     RM.Storage.saveSettings({ hints: true });

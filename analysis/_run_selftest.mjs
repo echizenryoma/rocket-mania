@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(HERE, "..", "web");
+const PAGE = process.argv[2] || "selftest.html";
 const CHROME = "D:\\ProgramData\\Scoop\\shims\\chrome.exe";
 const TIMEOUT_MS = 300000;
 
@@ -137,7 +138,7 @@ async function main() {
   let code = 2;
   try {
     const devtoolsPort = await waitForDevtoolsPort(chrome, 20000);
-    const tab = await newTab(devtoolsPort, `http://127.0.0.1:${port}/selftest.html`);
+    const tab = await newTab(devtoolsPort, `http://127.0.0.1:${port}/${PAGE}`);
     const client = cdp(tab.webSocketDebuggerUrl);
     await client.ready;
     const consoleErrors = [];

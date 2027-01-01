@@ -110,8 +110,10 @@
   }
 
   // Total advance width in font units (unscaled), mirroring the engine's
-  // penX accumulation including lookahead kerning.
-  BF.measure = function (name, str) {
+  // penX accumulation including lookahead kerning. `sp` adds a constant
+  // extra advance after every glyph except the last (letter-spacing, in
+  // font units) — used e.g. by the DifficultyDialog title.
+  BF.measure = function (name, str, sp) {
     var f = data(name);
     if (!f) return 0;
     str = String(str);
@@ -128,11 +130,12 @@
         if (kv) adv += kv;
       }
       penX += adv;
+      if (sp && i + 1 < str.length) penX += sp;
     }
     return penX;
   };
 
-  function drawString(ctx, img, f, ci, str, x, y, scale) {
+  function drawString(ctx, img, f, ci, str, x, y, scale, sp) {
     var ascent = f.ascent;
     var cellTop = y - ascent * scale;
     var penX = 0;
@@ -158,6 +161,7 @@
         if (kv) adv += kv;
       }
       penX += adv;
+      if (sp && i + 1 < str.length) penX += sp;
     }
   }
 
@@ -182,7 +186,7 @@
    *   str   : text
    *   x, y  : anchor; y is the BASELINE (cell top = y - ascent)
    *   opt   : { align:"left"|"center"|"right", color, shadow, shadowX,
-   *             shadowY, scale, alpha }
+   *             shadowY, scale, alpha, spacing }
    * Returns true when drawn via the atlas, false when it fell back.
    */
   BF.draw = function (ctx, name, str, x, y, opt) {
@@ -191,6 +195,7 @@
     opt = opt || {};
     str = String(str);
     var scale = opt.scale || 1;
+    var sp = opt.spacing || 0;
     var img;
     if (BAKED[name]) {
       img = atlasImage(name);
@@ -202,7 +207,7 @@
       return false;
     }
     var ci = charIndex(name);
-    var wPx = BF.measure(name, str) * scale;
+    var wPx = BF.measure(name, str, sp) * scale;
     var startX = x;
     var align = opt.align || "left";
     if (align === "center") startX = x - wPx / 2;
@@ -216,10 +221,10 @@
       if (shImg) {
         drawString(ctx, shImg, f, ci, str,
           startX + (opt.shadowX == null ? 2 : opt.shadowX) * scale,
-          y + (opt.shadowY == null ? 2 : opt.shadowY) * scale, scale);
+          y + (opt.shadowY == null ? 2 : opt.shadowY) * scale, scale, sp);
       }
     }
-    drawString(ctx, img, f, ci, str, startX, y, scale);
+    drawString(ctx, img, f, ci, str, startX, y, scale, sp);
 
     ctx.globalAlpha = prevAlpha;
     return true;
