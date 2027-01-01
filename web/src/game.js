@@ -204,7 +204,8 @@
       }
 
       if (this.mode === "strategy" && this.matchCount <= 0 && this.board &&
-          this.board.phase === "idle" && !this.levelComplete) {
+          this.board.phase === "idle" && !this.levelComplete &&
+          !this.board.itemFlights.some(f => f.kind === "match")) {
         this.gameOver("outOfMatches");
         return;
       }
@@ -299,8 +300,6 @@
         // RocketMania.RWG 0x425b50: combos/cascades do NOT consume a match.
         if (res.combo <= 1) {
           this.matchCount = Math.max(0, this.matchCount - 1);
-          // Age existing bonus matches once per non-combo launch before dropping new ones.
-          if (this.board) this.board.fizzleMatches();
         }
         // Note: Strategy bonus matches (n >= 3 -> n - 2) drop at finishBurn() via
         // board.awardBonusMatches() (0x425490 -> 0x42aa40 -> 0x428d10 -> 0x423e20).

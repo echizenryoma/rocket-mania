@@ -672,29 +672,31 @@
     log("strategy full grid", app.game.board.countTiles() === 54);
     const sb = app.game.board;
     sb.demoLevel();
-    const giftTile = sb.grid[0][0] || sb.grid[0][1];
-    giftTile.item = { kind: "match", bonus: true, fizzle: 3 };
-    let launchCalls = 0, fizzlePasses = 0;
-    const origLaunch = sb.launch.bind(sb);
-    sb.launch = () => { launchCalls++; return origLaunch(); };
-    const origFizzle = sb.fizzleMatches.bind(sb);
-    sb.fizzleMatches = () => { fizzlePasses++; origFizzle(); };
+    // Isolate the demo route from random side branches.
+    for (const row of sb.grid.slice(0, 3)) {
+      for (const tile of row) Object.assign(tile, { type: "straight", rot: 0, item: null });
+    }
+    sb.computeFlow();
+    const survivor = sb.grid[0][0].item = { kind: "match", fizzle: 3 };
+    const missed = sb.grid[0][1].item = { kind: "match", fizzle: 1 };
+    const blue = sb.grid[4][5].item = { kind: "match", fizzle: 1 };
+    app.game.matchCount = 1;
     const matchesOnBoard = () => sb.grid.flat().map(t => t?.item).filter(item => item?.kind === "match");
     const dropsBefore = new Set(matchesOnBoard());
     sb.launch();
     const expectedGifts = app.game.launchedThisLevel - 2;
     const newGifts = () => matchesOnBoard().filter(item => !dropsBefore.has(item));
     log("no new match before burn finishes", expectedGifts > 0 && newGifts().length === 0);
-    sb.launch = origLaunch;
-    sb.fizzleMatches = origFizzle;
-    log("strategy consumes match", app.game.matchCount === 7, app.game.matchCount);
+    log("last inventory match spent at ignition", app.game.matchCount === 0);
+    log("blue match survives until spark contact", sb.grid[4][5].item === blue &&
+      blue.fizzle === 1 && survivor.fizzle === 3);
     log("strategy launch scored", app.game.score > 0, app.game.score);
-    log("gift ages one step per launch",
-      giftTile.item && giftTile.item.fizzle === 2 && launchCalls === 1 && fizzlePasses === 1,
-      "fizzle=" + (giftTile.item && giftTile.item.fizzle) + " launches=" + launchCalls + " passes=" + fizzlePasses);
-    for (let k = 0; k < 900 && (sb.phase === "burning" || sb.phase === "settling"); k++) {
-      sb.update(1 / 60);
-    }
+    for (let k = 0; k < 300 && sb.phase === "burning"; k++) app.game.update(0.01);
+    log("only uncollected matches age at burn completion",
+      survivor.fizzle === 2 && !matchesOnBoard().includes(missed) && missed.fizzle === 0);
+    for (let k = 0; k < 100 && sb.phase === "settling"; k++) app.game.update(0.01);
+    log("last-turn blue match keeps the game alive", app.game.matchCount === 1 &&
+      app.state === "playing" && !sb.itemFlights.some(f => f.kind === "match"));
     const gifts = newGifts();
     log("fresh gifts start with three uses after gravity", gifts.length === expectedGifts &&
       gifts.every(item => item.fizzle === 3), gifts.map(item => item.fizzle).join(","));
@@ -722,6 +724,24 @@
       "a:" + (testTile.item && testTile.item.fizzle) + " b:" + (plainTile.item && plainTile.item.fizzle));
     testTile.item = savedItem;
     plainTile.item = plainSaved;
+
+    // A cascade consumes neither another inventory match nor a gift use.
+    sb.demoLevel();
+    for (const row of sb.grid.slice(0, 3)) {
+      for (const tile of row) Object.assign(tile, { type: "straight", rot: 0, item: null });
+    }
+    const cascadeGift = { kind: "match", fizzle: 1 };
+    sb.grid[0][0].item = cascadeGift;
+    sb.computeFlow();
+    sb.combo = 1;
+    sb.lastLaunchAt = sb.time;
+    for (const rocket of sb.rockets) rocket.state = "idle";
+    const beforeCascade = app.game.matchCount;
+    sb.launch();
+    for (let k = 0; k < 300 && sb.phase === "burning"; k++) sb.update(0.01);
+    log("cascade preserves inventory and unlit blue matches", sb.combo === 2 &&
+      sb.phase === "settling" && app.game.matchCount === beforeCascade &&
+      matchesOnBoard().includes(cascadeGift) && cascadeGift.fizzle === 1);
 
     // Arcade mode + falling + column drag.
     app.startGame("arcade", "hard");

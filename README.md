@@ -47,7 +47,7 @@ A native HTML5 Canvas reimplementation of **Rocket Mania! Deluxe** (Nuclide Game
 - **三种模式**:
   - **Classic** — 10 盏灯笼计时，130/100/80 s（简单/普通/困难），发射目标随关卡增长。 开启提示时，第 1 关从上往下第 6 行、从左往右第 3 列逆时针旋转一次即可接通。
   - **Arcade** — 开局底部三行有引线块，之后逐块下落。拖动时，目标列顶部的空位必须与原格同高或更低。
-  - **Strategy** — 10 根火柴起步，每次发射消耗 1 根；3 发以上掉落奖励火柴，需在 3 次发射内拾取。奖励火柴使用原版 42×42 火炬精灵，随剩余次数变色：黄（3）→ 橙（2）→ 蓝（1，带脉冲蓝光），火把下方 3 个圆点同步显示剩余次数，发射时立即更新并飘出 **-1**，烧完即消失。每次发射，棋盘上所有火柴都只 **-1**（与接通几枚火箭无关），新掉的从 3 次开始。
+  - **Strategy** — 简单、普通、困难分别以 10、8、6 根火柴开局。普通发射消耗 1 根。火花经过蓝色火柴时仍可收集，飞入库存后加 1。燃烧结束后，未收集的奖励才扣一次机会，黄（3）→ 橙（2）→ 蓝（1）→ 熄灭。连锁不扣库存或剩余次数。一次发射至少 3 枚火箭时，补位后新掉落的奖励从 3 次开始。
 - **奖励密度随进度**: 引线格上的道具掉落概率按关卡递增——第 1 关约 8%，之后每关 +2.8%，上限 32%（`config.ITEM_DROP`）；前期更克制，后期金币/宝石更密集。策略模式的火柴掉率独立计算。
 - **计分**: 引线 5 / 火箭 100×等级 / 宝石 500–1000 / 金币满级 500 / 多余火柴 300 / 连锁 2000 / 5×–9× 发射 1000–100000；难度 ×1 / ×1.5 / ×2。
 - **音效矩阵**: Web Audio API（HTTP 下零延迟混音、循环 BGM、pitch-shift）+ HTMLAudio/合成器降级（`file://` 或缺失资源）；所有音频按需懒加载，首次手势解锁。
@@ -119,7 +119,7 @@ python target/rocket-mania/analysis/check_pipe_alignment.py --frame-col 0,3,2,1
 |---|---|---|---|
 | Classic | Launch the target number of rockets | 10 lanterns, 130/100/80 s | Coins upgrade rockets between levels; clocks freeze time |
 | Arcade | Fill the rocket quota before a column reaches the top | None | Tiles fall; drag between columns; click the drop zone to speed up |
-| Strategy | Score as much as possible before matches run out | None | 10 matches; each launch uses 1; bonus matches from 3+ launches |
+| Strategy | Score as much as possible before matches run out | None | 10/8/6 matches by difficulty. Spend one per non-cascade burn. Collect blue matches before expiry. |
 
 Scoring follows the original readme: fuses 5, rockets 100 × tier, gems 500–1000, coins 500 when all rockets are maxed, extra matches 300, combos 2000, and 5×/6×/7×/8×/9× launch bonuses of 1000/2500/10000/25000/100000. Difficulty multiplies by 1 / 1.5 / 2.
 

@@ -154,3 +154,13 @@ at 0.01, 0.30, 0.75, 1.20, 1.40 and 1.50 seconds after dismissal.
   previously drew it in Arial10Bold (the auxiliary label's slot 0x5cc). Ink alignment dx 1.58
   logical (asymmetric H.264 + HDR erosion over the textured splash), dy 0.69 — locked by
   `analysis/_wm_verify_caption.py` (12/12) and the `snapshots/loading_port.png` capture.
+
+## Strategy match expiry
+
+RWG 0x425c67-0x425c75 spends the inventory match at ignition.
+At burn completion, 0x425508 calls 0x427910. REA/Ghidra confirmed the
+state-4 exclusion at 0x42795e and the subtype-10 check at 0x427980
+before the counter decrement at 0x427992. The port removes burnt tiles
+before aging survivors and then applies gravity. A collected match
+credits inventory when its flight ends. Browser tests cover the final
+inventory match, a missed blue gift, fresh drops and cascades.

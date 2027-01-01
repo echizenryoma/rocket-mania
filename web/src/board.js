@@ -1078,6 +1078,7 @@
       this.burn = {
         set: burnSet, t: 0, dur: maxDelay + 0.18, done: false,
         destroyed, pendingBombs, pendingRockets, rocketOrders, launched: n,
+        ageMatches: this.game.mode === "strategy" && this.combo <= 1,
       };
       // RocketMania.RWG 0x425b50 & 0x429060: reset running fuse & coin-touch counters
       // BEFORE initial sparks so every burnt tile increments the left-side score readout
@@ -1164,6 +1165,9 @@
           this.grid[r][c] = null;
         }
       }
+      // RWG 0x425508 -> 0x427910: age only surviving gifts after spark
+      // pickups and before gravity creates any new bonus matches.
+      if (b.ageMatches) this.fizzleMatches();
       this.burn = null;
       this.sparks = [];
       const isFinalClear = this.game.mode !== "strategy" && this.game.launchedThisLevel >= this.game.target;

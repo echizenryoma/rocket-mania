@@ -304,7 +304,7 @@
               this.game.fx.smoke(x, y, "rgba(120,120,120,.5)", 3);
               this.game.toastKey("matchFizzle", "info");
             } else {
-              // Immediate feedback for the once-per-launch tick.
+              // Show the remaining-use loss when the burn settles.
               this.game.fx.floating(x, y - 14, "-1", "#ffd24a", 13, 0.05);
               this.game.fx.spark(x, y, "#ffd24a", 3, 55, { gravity: 40 });
             }
